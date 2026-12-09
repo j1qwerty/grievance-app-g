@@ -1,35 +1,63 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Badge
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.SettingsEthernet
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Sms
+import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,19 +70,72 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AppLookups
+import com.example.ui.components.AppTopTabBar
+import com.example.ui.components.AppTopTabItem
 import com.example.ui.components.DropdownPickerField
 import com.example.ui.components.ServerConfigDialog
-import com.example.ui.theme.StatusAmberBg
-import com.example.ui.theme.StatusAmberFg
+import com.example.ui.components.adaptiveToneColors
+import com.example.ui.components.appCardBorder
+import com.example.ui.components.appCardShadow
+import com.example.ui.theme.HeroTealEnd
+import com.example.ui.theme.HeroTealMid
+import com.example.ui.theme.HeroTealStart
+import com.example.ui.theme.OfficerNavyEnd
+import com.example.ui.theme.OfficerNavyStart
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+private data class DemoOfficerAccount(
+  val label: String,
+  val roleTag: String,
+  val username: String,
+)
+
+private data class DemoOfficerGroup(
+  val title: String,
+  val accounts: List<DemoOfficerAccount>,
+)
+
+// Non-admin officer demo accounts matching the reference InternalLoginPage (admin strictly excluded)
+private val DEMO_OFFICER_GROUPS = listOf(
+  DemoOfficerGroup(
+    title = "State Nodal",
+    accounts = listOf(
+      DemoOfficerAccount("State Nodal", "Nodal", "nodal_state"),
+    ),
+  ),
+  DemoOfficerGroup(
+    title = "Lucknow District",
+    accounts = listOf(
+      DemoOfficerAccount("Manager", "LKO", "lko_manager"),
+      DemoOfficerAccount("Reviewer", "LKO", "lko_reviewer"),
+      DemoOfficerAccount("Officer", "LKO", "lko_officer"),
+      DemoOfficerAccount("Helpdesk", "LKO", "lko_helpdesk"),
+      DemoOfficerAccount("Viewer", "LKO", "lko_viewer"),
+    ),
+  ),
+  DemoOfficerGroup(
+    title = "Kanpur Nagar District",
+    accounts = listOf(
+      DemoOfficerAccount("Manager", "KNP", "knp_manager"),
+      DemoOfficerAccount("Reviewer", "KNP", "knp_reviewer"),
+      DemoOfficerAccount("Officer", "KNP", "knp_officer"),
+      DemoOfficerAccount("Helpdesk", "KNP", "knp_helpdesk"),
+      DemoOfficerAccount("Viewer", "KNP", "knp_viewer"),
+    ),
+  ),
+)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AuthBottomSheet(
   defaultStaff: Boolean,
@@ -80,6 +161,7 @@ fun AuthBottomSheet(
   var otpSent by remember { mutableStateOf(false) }
   var otpCode by remember { mutableStateOf("") }
   var debugOtp by remember { mutableStateOf<String?>(null) }
+  var showCitizenDetails by remember { mutableStateOf(false) }
   var fullName by remember { mutableStateOf("") }
   var email by remember { mutableStateOf("") }
   var selectedDistrictId by remember { mutableStateOf("") }
@@ -87,10 +169,11 @@ fun AuthBottomSheet(
   var localBusy by remember { mutableStateOf(false) }
   var localError by remember { mutableStateOf<String?>(null) }
 
-  // Staff login state
+  // Officer login state
   var username by remember { mutableStateOf("") }
   var password by remember { mutableStateOf("") }
   var passwordVisible by remember { mutableStateOf(false) }
+  var showDemoAccounts by remember { mutableStateOf(false) }
 
   // Forgot password state
   var resetIdentifier by remember { mutableStateOf("") }
@@ -98,11 +181,14 @@ fun AuthBottomSheet(
   var resetDebugOtp by remember { mutableStateOf<String?>(null) }
   var resetOtp by remember { mutableStateOf("") }
   var newPassword by remember { mutableStateOf("") }
+  var newPasswordVisible by remember { mutableStateOf(false) }
   var resetSuccess by remember { mutableStateOf<String?>(null) }
 
   val districts = remember(lookups) {
     lookups.jurisdictions.filter { it.unitType == "DISTRICT" || it.unitType.isNullOrBlank() }
   }
+  val (amberBg, amberFg) = adaptiveToneColors("amber")
+  val (greenBg, greenFg) = adaptiveToneColors("green")
 
   if (showServerDialog) {
     ServerConfigDialog(
@@ -115,282 +201,646 @@ fun AuthBottomSheet(
   ModalBottomSheet(
     onDismissRequest = onDismiss,
     sheetState = sheetState,
-    containerColor = MaterialTheme.colorScheme.surface,
+    containerColor = MaterialTheme.colorScheme.background,
+    dragHandle = null,
   ) {
     Column(
       modifier = Modifier
         .fillMaxWidth()
         .verticalScroll(rememberScrollState())
-        .padding(horizontal = 22.dp)
-        .padding(bottom = 32.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
+        .padding(bottom = 28.dp),
+      verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
+      // Branded Gradient Hero Header
+      Box(
+        modifier = Modifier
+          .fillMaxWidth()
+          .background(
+            Brush.linearGradient(
+              colors = if (isStaffMode) {
+                listOf(OfficerNavyStart, OfficerNavyEnd)
+              } else {
+                listOf(HeroTealStart, HeroTealMid, HeroTealEnd)
+              },
+            )
+          )
+          .padding(horizontal = 20.dp, vertical = 18.dp),
       ) {
-        Column {
-          Text("SECURE ACCESS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+              Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = Color.White.copy(alpha = 0.18f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                modifier = Modifier.size(44.dp),
+              ) {
+                Box(contentAlignment = Alignment.Center) {
+                  Icon(
+                    imageVector = if (isStaffMode) Icons.Default.Shield else Icons.Default.AccountBalance,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp),
+                  )
+                }
+              }
+              Column {
+                Text(
+                  text = "GRIEVANCE REDRESSAL PORTAL",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = Color.White.copy(alpha = 0.82f),
+                  fontWeight = FontWeight.Bold,
+                )
+                Text(
+                  text = when {
+                    showForgot -> "Reset Officer Password"
+                    isStaffMode -> "Officer Portal Sign In"
+                    otpSent -> "Verify Mobile OTP"
+                    else -> "Citizen Sign In"
+                  },
+                  style = MaterialTheme.typography.titleLarge,
+                  color = Color.White,
+                  fontWeight = FontWeight.Bold,
+                )
+              }
+            }
+            Row {
+              IconButton(
+                onClick = { showServerDialog = true },
+                modifier = Modifier.testTag("auth_server_config_btn"),
+              ) {
+                Icon(Icons.Default.SettingsEthernet, contentDescription = "Configure server URL", tint = Color.White)
+              }
+              IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("auth_close_btn"),
+              ) {
+                Icon(Icons.Default.Close, contentDescription = "Close", tint = Color.White)
+              }
+            }
+          }
+
           Text(
             text = when {
-              showForgot -> "Reset Officer Password"
-              isStaffMode -> "Officer Sign In"
-              otpSent -> "Verify Mobile OTP"
-              else -> "Citizen Sign In"
+              showForgot -> "Verify your username or email with a 6-digit recovery code to set a new password."
+              isStaffMode -> "Access assigned cases, hearings, notices, compliance, and MIS analytics securely."
+              otpSent -> "One-time code sent to +91 $mobile. Enter it below to unlock your grievances."
+              else -> "File complaints, upload evidence, and track status updates with quick mobile OTP."
             },
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.White.copy(alpha = 0.9f),
           )
-        }
-        Row {
-          IconButton(onClick = { showServerDialog = true }, modifier = Modifier.testTag("auth_server_config_btn")) {
-            Icon(Icons.Default.SettingsEthernet, contentDescription = "Configure server URL")
-          }
-          IconButton(onClick = onDismiss, modifier = Modifier.testTag("auth_close_btn")) {
-            Icon(Icons.Default.Close, contentDescription = "Close")
-          }
         }
       }
 
+      // Top Tabs: Citizen OTP vs Officer Portal
       if (!showForgot && !otpSent) {
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-          SegmentedButton(
-            selected = !isStaffMode,
-            onClick = { isStaffMode = false; localError = null },
-            shape = SegmentedButtonDefaults.itemShape(0, 2),
-            modifier = Modifier.testTag("auth_tab_citizen"),
-          ) { Text("Citizen (OTP)") }
-          SegmentedButton(
-            selected = isStaffMode,
-            onClick = { isStaffMode = true; localError = null },
-            shape = SegmentedButtonDefaults.itemShape(1, 2),
-            modifier = Modifier.testTag("auth_tab_officer"),
-          ) { Text("Department Officer") }
-        }
-      }
-
-      localError?.let { err ->
-        Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(12.dp)) {
-          Text(
-            text = err,
-            color = MaterialTheme.colorScheme.onErrorContainer,
-            style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-          )
-        }
-      }
-
-      if (showForgot) {
-        resetSuccess?.let { msg ->
-          Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp)) {
-            Text(msg, style = MaterialTheme.typography.bodySmall, modifier = Modifier.fillMaxWidth().padding(12.dp))
-          }
-        }
-        OutlinedTextField(
-          value = resetIdentifier,
-          onValueChange = { resetIdentifier = it },
-          label = { Text("Username or Email") },
-          singleLine = true,
-          modifier = Modifier.fillMaxWidth(),
+        AppTopTabBar(
+          tabs = listOf(
+            AppTopTabItem("citizen", "Citizen (OTP)"),
+            AppTopTabItem("officer", "Department Officer"),
+          ),
+          selectedIndex = if (isStaffMode) 1 else 0,
+          onSelect = { idx ->
+            isStaffMode = idx == 1
+            localError = null
+          },
+          testTagPrefix = "auth_tab",
         )
-        if (!resetOtpSent) {
-          Button(
-            onClick = {
-              localError = null
-              localBusy = true
-              scope.launch {
-                onForgotPassword(resetIdentifier)
-                  .onSuccess { dbg -> resetDebugOtp = dbg; resetOtpSent = true; localBusy = false }
-                  .onFailure { e -> localError = e.message; localBusy = false }
-              }
-            },
-            enabled = !localBusy && resetIdentifier.trim().length >= 2,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-          ) { Text(if (localBusy) "Sending…" else "Send Reset Code") }
-        } else {
-          resetDebugOtp?.let { dbg ->
-            Surface(color = StatusAmberBg, shape = RoundedCornerShape(10.dp)) {
-              Text("Demo Reset Code: $dbg", color = StatusAmberFg, style = MaterialTheme.typography.labelLarge, modifier = Modifier.fillMaxWidth().padding(10.dp))
-            }
-          }
-          OutlinedTextField(
-            value = resetOtp,
-            onValueChange = { if (it.length <= 6) resetOtp = it.filter(Char::isDigit) },
-            label = { Text("6-digit Reset Code") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-          )
-          OutlinedTextField(
-            value = newPassword,
-            onValueChange = { newPassword = it },
-            label = { Text("New Password (min 10 characters)") },
-            visualTransformation = PasswordVisualTransformation(),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-          )
-          Button(
-            onClick = {
-              localError = null
-              localBusy = true
-              scope.launch {
-                onResetPassword(resetIdentifier, resetOtp, newPassword)
-                  .onSuccess { msg -> resetSuccess = msg; localBusy = false; resetOtpSent = false; showForgot = false }
-                  .onFailure { e -> localError = e.message; localBusy = false }
-              }
-            },
-            enabled = !localBusy && resetOtp.length == 6 && newPassword.length >= 10,
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-          ) { Text(if (localBusy) "Resetting…" else "Reset Password") }
-        }
-        TextButton(onClick = { showForgot = false; localError = null }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-          Text("Back to Officer Sign In")
-        }
-      } else if (!isStaffMode) {
-        if (!otpSent) {
-          Text(
-            text = "Enter your 10-digit mobile number to receive a verification OTP and manage your grievances.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-          OutlinedTextField(
-            value = mobile,
-            onValueChange = { if (it.length <= 10) mobile = it.filter(Char::isDigit) },
-            label = { Text("10-Digit Mobile Number") },
-            leadingIcon = { Icon(Icons.Default.PhoneAndroid, contentDescription = null) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("citizen_mobile_input"),
-          )
-          Button(
-            onClick = {
-              localError = null
-              localBusy = true
-              scope.launch {
-                onRequestOtp(mobile)
-                  .onSuccess { dbg -> debugOtp = dbg; otpSent = true; localBusy = false }
-                  .onFailure { e -> localError = e.message; localBusy = false }
-              }
-            },
-            enabled = !localBusy && !busy && mobile.length == 10,
-            modifier = Modifier.fillMaxWidth().height(50.dp).testTag("citizen_request_otp_btn"),
+      }
+
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        // Error banner
+        localError?.let { err ->
+          Surface(
+            color = MaterialTheme.colorScheme.errorContainer,
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
           ) {
-            if (localBusy) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-            else Text("Continue with OTP")
-          }
-        } else {
-          Text(
-            text = "Enter the 6-digit code sent to $mobile. First-time citizens should include their full name.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-          debugOtp?.let { dbg ->
-            Surface(color = StatusAmberBg, shape = RoundedCornerShape(10.dp)) {
-              Text(
-                text = "Demo OTP: $dbg",
-                color = StatusAmberFg,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.fillMaxWidth().padding(10.dp).testTag("demo_otp_banner"),
-              )
-            }
-          }
-          OutlinedTextField(
-            value = otpCode,
-            onValueChange = { if (it.length <= 6) otpCode = it.filter(Char::isDigit) },
-            label = { Text("6-Digit OTP *") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("citizen_otp_input"),
-          )
-          OutlinedTextField(
-            value = fullName,
-            onValueChange = { fullName = it },
-            label = { Text("Full Name (required for new registration)") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("citizen_fullname_input"),
-          )
-          OutlinedTextField(
-            value = email,
-            onValueChange = { email = it },
-            label = { Text("Email (optional)") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-          )
-          if (districts.isNotEmpty()) {
-            DropdownPickerField(
-              label = "District (optional)",
-              selectedLabel = selectedDistrictName,
-              items = districts,
-              itemLabel = { it.name },
-              onSelect = { selectedDistrictId = it.id; selectedDistrictName = it.name },
+            Text(
+              text = err,
+              color = MaterialTheme.colorScheme.onErrorContainer,
+              style = MaterialTheme.typography.bodySmall,
+              modifier = Modifier.fillMaxWidth().padding(12.dp),
             )
           }
-          Button(
-            onClick = {
-              onVerifyOtp(
-                mobile,
-                otpCode,
-                fullName.ifBlank { null },
-                email.ifBlank { null },
-                selectedDistrictId.ifBlank { null },
-              )
-            },
-            enabled = !busy && otpCode.length == 6,
-            modifier = Modifier.fillMaxWidth().height(50.dp).testTag("citizen_verify_otp_btn"),
+        }
+
+        // Reset Success banner
+        resetSuccess?.let { msg ->
+          Surface(
+            color = greenBg,
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, greenFg.copy(alpha = 0.35f)),
           ) {
-            if (busy) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-            else Text("Verify & Continue")
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(12.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = greenFg, modifier = Modifier.size(18.dp))
+              Text(msg, color = greenFg, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+            }
+          }
+        }
+
+        if (showForgot) {
+          AuthStepIndicator(
+            stepOneLabel = "1. Identify Account",
+            stepTwoLabel = "2. Set Password",
+            activeStep = if (resetOtpSent) 2 else 1,
+          )
+          Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = appCardBorder(),
+            modifier = Modifier.fillMaxWidth().appCardShadow(elevation = 6.dp, shape = RoundedCornerShape(20.dp)),
+          ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+              OutlinedTextField(
+                value = resetIdentifier,
+                onValueChange = { resetIdentifier = it },
+                label = { Text("Officer Username or Email") },
+                leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null) },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth(),
+              )
+              if (!resetOtpSent) {
+                Button(
+                  onClick = {
+                    localError = null
+                    localBusy = true
+                    scope.launch {
+                      onForgotPassword(resetIdentifier)
+                        .onSuccess { dbg -> resetDebugOtp = dbg; resetOtpSent = true; localBusy = false }
+                        .onFailure { e -> localError = e.message; localBusy = false }
+                    }
+                  },
+                  enabled = !localBusy && resetIdentifier.trim().length >= 2,
+                  shape = RoundedCornerShape(14.dp),
+                  modifier = Modifier.fillMaxWidth().height(50.dp),
+                ) {
+                  if (localBusy) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                  else Text("Send 6-Digit Recovery Code", fontWeight = FontWeight.SemiBold)
+                }
+              } else {
+                resetDebugOtp?.let { dbg ->
+                  Surface(
+                    color = amberBg,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, amberFg.copy(alpha = 0.35f)),
+                  ) {
+                    Row(
+                      modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                      horizontalArrangement = Arrangement.SpaceBetween,
+                      verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                      Text("Demo Reset Code: $dbg", color = amberFg, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                      TextButton(onClick = { resetOtp = dbg }) { Text("Fill", color = amberFg) }
+                    }
+                  }
+                }
+                OutlinedTextField(
+                  value = resetOtp,
+                  onValueChange = { if (it.length <= 6) resetOtp = it.filter(Char::isDigit) },
+                  label = { Text("6-Digit Reset Code") },
+                  leadingIcon = { Icon(Icons.Default.Sms, contentDescription = null) },
+                  keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                  singleLine = true,
+                  shape = RoundedCornerShape(14.dp),
+                  modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                  value = newPassword,
+                  onValueChange = { newPassword = it },
+                  label = { Text("New Password (min 10 chars)") },
+                  leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                  trailingIcon = {
+                    IconButton(onClick = { newPasswordVisible = !newPasswordVisible }) {
+                      Icon(if (newPasswordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility, contentDescription = "Toggle password visibility")
+                    }
+                  },
+                  visualTransformation = if (newPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                  singleLine = true,
+                  shape = RoundedCornerShape(14.dp),
+                  modifier = Modifier.fillMaxWidth(),
+                )
+                Button(
+                  onClick = {
+                    localError = null
+                    localBusy = true
+                    scope.launch {
+                      onResetPassword(resetIdentifier, resetOtp, newPassword)
+                        .onSuccess { msg ->
+                          resetSuccess = msg
+                          localBusy = false
+                          resetOtpSent = false
+                          showForgot = false
+                        }
+                        .onFailure { e -> localError = e.message; localBusy = false }
+                    }
+                  },
+                  enabled = !localBusy && resetOtp.length == 6 && newPassword.length >= 10,
+                  shape = RoundedCornerShape(14.dp),
+                  modifier = Modifier.fillMaxWidth().height(50.dp),
+                ) {
+                  if (localBusy) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                  else Text("Update Password", fontWeight = FontWeight.SemiBold)
+                }
+              }
+            }
           }
           TextButton(
-            onClick = { otpSent = false; otpCode = ""; debugOtp = null; localError = null },
+            onClick = { showForgot = false; localError = null },
             modifier = Modifier.align(Alignment.CenterHorizontally),
-          ) { Text("Use another mobile number") }
-        }
-      } else {
-        Text(
-          text = "Sign in with your department officer credentials. Admin console pages are intentionally excluded from this mobile app.",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        OutlinedTextField(
-          value = username,
-          onValueChange = { username = it },
-          label = { Text("Officer Username") },
-          singleLine = true,
-          modifier = Modifier.fillMaxWidth().testTag("officer_username_input"),
-        )
-        OutlinedTextField(
-          value = password,
-          onValueChange = { password = it },
-          label = { Text("Password") },
-          leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
-          trailingIcon = {
-            IconButton(onClick = { passwordVisible = !passwordVisible }) {
-              Icon(
-                imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                contentDescription = "Toggle password visibility",
-              )
+          ) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Back to Officer Sign In")
+          }
+        } else if (!isStaffMode) {
+          // CITIZEN OTP FLOW
+          AuthStepIndicator(
+            stepOneLabel = "1. Mobile Number",
+            stepTwoLabel = "2. Verify OTP",
+            activeStep = if (otpSent) 2 else 1,
+          )
+          Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = appCardBorder(),
+            modifier = Modifier.fillMaxWidth().appCardShadow(elevation = 6.dp, shape = RoundedCornerShape(20.dp)),
+          ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+              if (!otpSent) {
+                OutlinedTextField(
+                  value = mobile,
+                  onValueChange = { if (it.length <= 10) mobile = it.filter(Char::isDigit) },
+                  label = { Text("10-Digit Mobile Number") },
+                  prefix = { Text("+91 ", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary) },
+                  leadingIcon = { Icon(Icons.Default.PhoneAndroid, contentDescription = null) },
+                  supportingText = { Text("${mobile.length}/10 digits · OTP expires in 5 minutes") },
+                  keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                  singleLine = true,
+                  shape = RoundedCornerShape(14.dp),
+                  modifier = Modifier.fillMaxWidth().testTag("citizen_mobile_input"),
+                )
+                Button(
+                  onClick = {
+                    localError = null
+                    localBusy = true
+                    scope.launch {
+                      onRequestOtp(mobile)
+                        .onSuccess { dbg -> debugOtp = dbg; otpSent = true; localBusy = false }
+                        .onFailure { e -> localError = e.message; localBusy = false }
+                    }
+                  },
+                  enabled = !localBusy && !busy && mobile.length == 10,
+                  shape = RoundedCornerShape(14.dp),
+                  modifier = Modifier.fillMaxWidth().height(52.dp).testTag("citizen_request_otp_btn"),
+                ) {
+                  if (localBusy) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                  else Text("Send Verification OTP", fontWeight = FontWeight.SemiBold)
+                }
+              } else {
+                debugOtp?.let { dbg ->
+                  Surface(
+                    color = amberBg,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, amberFg.copy(alpha = 0.35f)),
+                  ) {
+                    Row(
+                      modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).testTag("demo_otp_banner"),
+                      horizontalArrangement = Arrangement.SpaceBetween,
+                      verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                      Column {
+                        Text("DEMO OTP AVAILABLE", style = MaterialTheme.typography.labelSmall, color = amberFg)
+                        Text(dbg, color = amberFg, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                      }
+                      TextButton(onClick = { otpCode = dbg }) {
+                        Text("Auto-fill", color = amberFg, fontWeight = FontWeight.Bold)
+                      }
+                    }
+                  }
+                }
+
+                OutlinedTextField(
+                  value = otpCode,
+                  onValueChange = { if (it.length <= 6) otpCode = it.filter(Char::isDigit) },
+                  label = { Text("6-Digit OTP *") },
+                  leadingIcon = { Icon(Icons.Default.Sms, contentDescription = null) },
+                  keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                  singleLine = true,
+                  shape = RoundedCornerShape(14.dp),
+                  modifier = Modifier.fillMaxWidth().testTag("citizen_otp_input"),
+                )
+
+                // Expandable First-Time Citizen Registration Details
+                Surface(
+                  shape = RoundedCornerShape(14.dp),
+                  color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                  border = appCardBorder(),
+                  modifier = Modifier.fillMaxWidth(),
+                ) {
+                  Column {
+                    Row(
+                      modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showCitizenDetails = !showCitizenDetails }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                      horizontalArrangement = Arrangement.SpaceBetween,
+                      verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                        Column {
+                          Text("First-time registration details", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                          Text("Add full name, email & district if new", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                      }
+                      Icon(
+                        imageVector = if (showCitizenDetails) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = "Toggle registration details",
+                      )
+                    }
+                    AnimatedVisibility(
+                      visible = showCitizenDetails,
+                      enter = fadeIn() + expandVertically(),
+                      exit = fadeOut() + shrinkVertically(),
+                    ) {
+                      Column(
+                        modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                      ) {
+                        OutlinedTextField(
+                          value = fullName,
+                          onValueChange = { fullName = it },
+                          label = { Text("Full Name") },
+                          leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                          singleLine = true,
+                          shape = RoundedCornerShape(12.dp),
+                          modifier = Modifier.fillMaxWidth().testTag("citizen_fullname_input"),
+                        )
+                        OutlinedTextField(
+                          value = email,
+                          onValueChange = { email = it },
+                          label = { Text("Email (optional)") },
+                          leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+                          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                          singleLine = true,
+                          shape = RoundedCornerShape(12.dp),
+                          modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (districts.isNotEmpty()) {
+                          DropdownPickerField(
+                            label = "District (optional)",
+                            selectedLabel = selectedDistrictName,
+                            items = districts,
+                            itemLabel = { it.name },
+                            onSelect = { selectedDistrictId = it.id; selectedDistrictName = it.name },
+                          )
+                        }
+                      }
+                    }
+                  }
+                }
+
+                Button(
+                  onClick = {
+                    onVerifyOtp(
+                      mobile,
+                      otpCode,
+                      fullName.ifBlank { null },
+                      email.ifBlank { null },
+                      selectedDistrictId.ifBlank { null },
+                    )
+                  },
+                  enabled = !busy && otpCode.length == 6,
+                  shape = RoundedCornerShape(14.dp),
+                  modifier = Modifier.fillMaxWidth().height(52.dp).testTag("citizen_verify_otp_btn"),
+                ) {
+                  if (busy) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                  else Text("Verify & Sign In", fontWeight = FontWeight.SemiBold)
+                }
+
+                TextButton(
+                  onClick = { otpSent = false; otpCode = ""; debugOtp = null; localError = null },
+                  modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) { Text("Change mobile number") }
+              }
             }
-          },
-          visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-          singleLine = true,
-          modifier = Modifier.fillMaxWidth().testTag("officer_password_input"),
-        )
-        Button(
-          onClick = { onOfficerLogin(username, password) },
-          enabled = !busy && username.trim().length >= 2 && password.length >= 8,
-          modifier = Modifier.fillMaxWidth().height(50.dp).testTag("officer_login_btn"),
-        ) {
-          if (busy) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-          else Text("Sign In as Officer")
+          }
+        } else {
+          // OFFICER PORTAL FLOW
+          Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = appCardBorder(),
+            modifier = Modifier.fillMaxWidth().appCardShadow(elevation = 6.dp, shape = RoundedCornerShape(20.dp)),
+          ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+              OutlinedTextField(
+                value = username,
+                onValueChange = { username = it },
+                label = { Text("Officer Username") },
+                leadingIcon = { Icon(Icons.Default.Badge, contentDescription = null) },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().testTag("officer_username_input"),
+              )
+              OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                label = { Text("Password") },
+                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                trailingIcon = {
+                  IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                    Icon(
+                      imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                      contentDescription = "Toggle password visibility",
+                    )
+                  }
+                },
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().testTag("officer_password_input"),
+              )
+              Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { showForgot = true; localError = null }) {
+                  Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.size(15.dp))
+                  Spacer(Modifier.width(4.dp))
+                  Text("Forgot password?")
+                }
+              }
+              Button(
+                onClick = { onOfficerLogin(username, password) },
+                enabled = !busy && username.trim().length >= 2 && password.length >= 8,
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                modifier = Modifier.fillMaxWidth().height(52.dp).testTag("officer_login_btn"),
+              ) {
+                if (busy) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                else Text("Sign In to Officer Portal", fontWeight = FontWeight.SemiBold)
+              }
+            }
+          }
+
+          // Collapsible Quick Demo Officer Presets (Non-Admin Only)
+          Card(
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = appCardBorder(),
+            modifier = Modifier.fillMaxWidth().appCardShadow(elevation = 4.dp, shape = RoundedCornerShape(18.dp)),
+          ) {
+            Column {
+              Row(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .clickable { showDemoAccounts = !showDemoAccounts }
+                  .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                  Column {
+                    Text("Demo Officer Quick-Fill", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    Text("Tap a department role to pre-fill credentials", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                  }
+                }
+                Icon(
+                  imageVector = if (showDemoAccounts) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                  contentDescription = "Toggle demo officer accounts",
+                )
+              }
+              AnimatedVisibility(
+                visible = showDemoAccounts,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+              ) {
+                Column(
+                  modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                  verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                  HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                  DEMO_OFFICER_GROUPS.forEach { group ->
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                      Text(
+                        text = group.title.uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold,
+                      )
+                      FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                      ) {
+                        group.accounts.forEach { acc ->
+                          AssistChip(
+                            onClick = {
+                              username = acc.username
+                              password = "Password@123"
+                              localError = null
+                            },
+                            label = { Text("${acc.label} (${acc.username})", style = MaterialTheme.typography.labelSmall) },
+                          )
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
-        TextButton(
-          onClick = { showForgot = true; localError = null },
-          modifier = Modifier.align(Alignment.CenterHorizontally),
-        ) { Text("Forgot password?") }
       }
-      Spacer(Modifier.height(4.dp))
+    }
+  }
+}
+
+@Composable
+private fun AuthStepIndicator(
+  stepOneLabel: String,
+  stepTwoLabel: String,
+  activeStep: Int,
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    StepPill(number = 1, label = stepOneLabel, active = activeStep == 1, completed = activeStep > 1, modifier = Modifier.weight(1f))
+    Box(
+      modifier = Modifier
+        .width(20.dp)
+        .height(2.dp)
+        .background(
+          if (activeStep > 1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+        ),
+    )
+    StepPill(number = 2, label = stepTwoLabel, active = activeStep == 2, completed = false, modifier = Modifier.weight(1f))
+  }
+}
+
+@Composable
+private fun StepPill(
+  number: Int,
+  label: String,
+  active: Boolean,
+  completed: Boolean,
+  modifier: Modifier = Modifier,
+) {
+  Surface(
+    shape = RoundedCornerShape(12.dp),
+    color = if (active || completed) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f) else MaterialTheme.colorScheme.surface,
+    border = appCardBorder(if (active || completed) MaterialTheme.colorScheme.primary else null),
+    modifier = modifier,
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+      Box(
+        modifier = Modifier
+          .size(20.dp)
+          .clip(CircleShape)
+          .background(if (active || completed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center,
+      ) {
+        if (completed) {
+          Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(12.dp))
+        } else {
+          Text(
+            text = number.toString(),
+            style = MaterialTheme.typography.labelSmall,
+            color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Bold,
+          )
+        }
+      }
+      Text(
+        text = label,
+        style = MaterialTheme.typography.labelSmall,
+        color = if (active || completed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+        maxLines = 1,
+      )
     }
   }
 }

@@ -1,10 +1,15 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,32 +23,47 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FilterAltOff
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -1032,3 +1052,339 @@ fun ServerConfigDialog(
     },
   )
 }
+
+data class AppTopTabItem(
+  val key: String,
+  val label: String,
+  val count: Int? = null,
+)
+
+@Composable
+fun AppTopTabBar(
+  tabs: List<AppTopTabItem>,
+  selectedIndex: Int,
+  onSelect: (Int) -> Unit,
+  modifier: Modifier = Modifier,
+  testTagPrefix: String = "top_tab",
+) {
+  val safeIndex = selectedIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
+  Surface(
+    color = MaterialTheme.colorScheme.surface,
+    shadowElevation = 3.dp,
+    modifier = modifier.fillMaxWidth(),
+  ) {
+    Column {
+      ScrollableTabRow(
+        selectedTabIndex = safeIndex,
+        edgePadding = 12.dp,
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.primary,
+        divider = {},
+        indicator = { tabPositions ->
+          if (safeIndex < tabPositions.size) {
+            TabRowDefaults.SecondaryIndicator(
+              modifier = Modifier.tabIndicatorOffset(tabPositions[safeIndex]),
+              height = 3.dp,
+              color = MaterialTheme.colorScheme.primary,
+            )
+          }
+        },
+      ) {
+        tabs.forEachIndexed { idx, tab ->
+          val selected = idx == safeIndex
+          Tab(
+            selected = selected,
+            onClick = { onSelect(idx) },
+            modifier = Modifier.testTag("${testTagPrefix}_${tab.key}"),
+            text = {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                Text(
+                  text = tab.label,
+                  maxLines = 1,
+                  fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                  color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (tab.count != null) {
+                  Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                  ) {
+                    Text(
+                      text = tab.count.toString(),
+                      style = MaterialTheme.typography.labelSmall,
+                      fontWeight = FontWeight.Bold,
+                      color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                      modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                    )
+                  }
+                }
+              }
+            },
+          )
+        }
+      }
+      HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+    }
+  }
+}
+
+@Composable
+fun CollapsibleSearchFilterSortBar(
+  summaryText: String,
+  searchQuery: String,
+  onSearchQueryChange: (String) -> Unit,
+  searchPlaceholder: String = "Search…",
+  onSearchSubmit: (() -> Unit)? = null,
+  activeFilterCount: Int = 0,
+  sortOptions: List<Pair<String, String>> = emptyList(),
+  selectedSort: String = sortOptions.firstOrNull()?.first ?: "",
+  defaultSort: String = sortOptions.firstOrNull()?.first ?: "",
+  onSelectSort: ((String) -> Unit)? = null,
+  onResetAll: () -> Unit,
+  modifier: Modifier = Modifier,
+  testTagPrefix: String = "filter_bar",
+  trailingExtra: (@Composable () -> Unit)? = null,
+  filterContent: (@Composable () -> Unit)? = null,
+) {
+  var searchOpen by remember { mutableStateOf(false) }
+  var filterOpen by remember { mutableStateOf(false) }
+  var sortOpen by remember { mutableStateOf(false) }
+
+  val hasSortChanged = sortOptions.isNotEmpty() && selectedSort.isNotBlank() && selectedSort != defaultSort
+  val hasAnyActive = searchQuery.isNotBlank() || activeFilterCount > 0 || hasSortChanged
+  val barShape = RoundedCornerShape(16.dp)
+
+  Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Surface(
+      shape = barShape,
+      color = MaterialTheme.colorScheme.surface,
+      border = appCardBorder(),
+      modifier = Modifier
+        .fillMaxWidth()
+        .appCardShadow(elevation = 4.dp, shape = barShape),
+    ) {
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        Text(
+          text = summaryText,
+          style = MaterialTheme.typography.labelLarge,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f),
+        )
+
+        // Search icon trigger
+        val searchActive = searchOpen || searchQuery.isNotBlank()
+        IconButton(
+          onClick = {
+            searchOpen = !searchOpen
+            if (searchOpen) {
+              filterOpen = false
+              sortOpen = false
+            }
+          },
+          colors = IconButtonDefaults.iconButtonColors(
+            containerColor = if (searchActive) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+            contentColor = if (searchActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+          ),
+          modifier = Modifier.testTag("${testTagPrefix}_search_toggle"),
+        ) {
+          Icon(Icons.Default.Search, contentDescription = "Toggle search")
+        }
+
+        // Filter icon trigger
+        if (filterContent != null) {
+          val filterActive = filterOpen || activeFilterCount > 0
+          IconButton(
+            onClick = {
+              filterOpen = !filterOpen
+              if (filterOpen) {
+                searchOpen = false
+                sortOpen = false
+              }
+            },
+            colors = IconButtonDefaults.iconButtonColors(
+              containerColor = if (filterActive) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+              contentColor = if (filterActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+            modifier = Modifier.testTag("${testTagPrefix}_filter_toggle"),
+          ) {
+            if (activeFilterCount > 0) {
+              BadgedBox(badge = { Badge { Text(activeFilterCount.toString()) } }) {
+                Icon(Icons.Default.FilterList, contentDescription = "Toggle filters")
+              }
+            } else {
+              Icon(Icons.Default.FilterList, contentDescription = "Toggle filters")
+            }
+          }
+        }
+
+        // Sort icon trigger
+        if (sortOptions.isNotEmpty() && onSelectSort != null) {
+          val sortActive = sortOpen || hasSortChanged
+          IconButton(
+            onClick = {
+              sortOpen = !sortOpen
+              if (sortOpen) {
+                searchOpen = false
+                filterOpen = false
+              }
+            },
+            colors = IconButtonDefaults.iconButtonColors(
+              containerColor = if (sortActive) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+              contentColor = if (sortActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+            modifier = Modifier.testTag("${testTagPrefix}_sort_toggle"),
+          ) {
+            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Toggle sort options")
+          }
+        }
+
+        // Icon-only Reset / Clear Filters button
+        if (hasAnyActive) {
+          IconButton(
+            onClick = {
+              onResetAll()
+              searchOpen = false
+              filterOpen = false
+              sortOpen = false
+            },
+            colors = IconButtonDefaults.iconButtonColors(
+              containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.75f),
+              contentColor = MaterialTheme.colorScheme.error,
+            ),
+            modifier = Modifier.testTag("${testTagPrefix}_reset_btn"),
+          ) {
+            Icon(Icons.Default.FilterAltOff, contentDescription = "Reset filters")
+          }
+        }
+
+        trailingExtra?.invoke()
+      }
+    }
+
+    // Expandable Search Panel
+    AnimatedVisibility(
+      visible = searchOpen,
+      enter = fadeIn() + expandVertically(),
+      exit = fadeOut() + shrinkVertically(),
+    ) {
+      Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = appCardBorder(MaterialTheme.colorScheme.primary),
+        modifier = Modifier
+          .fillMaxWidth()
+          .appCardShadow(elevation = 5.dp, shape = RoundedCornerShape(16.dp)),
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth().padding(10.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          OutlinedTextField(
+            value = searchQuery,
+            onValueChange = onSearchQueryChange,
+            placeholder = { Text(searchPlaceholder) },
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            trailingIcon = {
+              if (searchQuery.isNotEmpty()) {
+                IconButton(onClick = { onSearchQueryChange("") }) {
+                  Icon(Icons.Default.Close, contentDescription = "Clear search text")
+                }
+              }
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.weight(1f).testTag("${testTagPrefix}_search_input"),
+          )
+          if (onSearchSubmit != null) {
+            IconButton(
+              onClick = onSearchSubmit,
+              colors = IconButtonDefaults.iconButtonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+              ),
+              modifier = Modifier.testTag("${testTagPrefix}_search_submit"),
+            ) {
+              Icon(Icons.Default.Search, contentDescription = "Run search")
+            }
+          }
+        }
+      }
+    }
+
+    // Expandable Filter Panel
+    if (filterContent != null) {
+      AnimatedVisibility(
+        visible = filterOpen,
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically(),
+      ) {
+        Card(
+          shape = RoundedCornerShape(16.dp),
+          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+          border = appCardBorder(MaterialTheme.colorScheme.primary),
+          modifier = Modifier
+            .fillMaxWidth()
+            .appCardShadow(elevation = 5.dp, shape = RoundedCornerShape(16.dp)),
+        ) {
+          Column(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            filterContent()
+          }
+        }
+      }
+    }
+
+    // Expandable Sort Panel
+    if (sortOptions.isNotEmpty() && onSelectSort != null) {
+      AnimatedVisibility(
+        visible = sortOpen,
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically(),
+      ) {
+        Card(
+          shape = RoundedCornerShape(16.dp),
+          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+          border = appCardBorder(MaterialTheme.colorScheme.primary),
+          modifier = Modifier
+            .fillMaxWidth()
+            .appCardShadow(elevation = 5.dp, shape = RoundedCornerShape(16.dp)),
+        ) {
+          Column(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text("SORT BY", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Row(
+              modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              sortOptions.forEach { (key, label) ->
+                FilterChip(
+                  selected = selectedSort == key,
+                  onClick = { onSelectSort(key) },
+                  label = { Text(label) },
+                  modifier = Modifier.testTag("${testTagPrefix}_sort_$key"),
+                )
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+

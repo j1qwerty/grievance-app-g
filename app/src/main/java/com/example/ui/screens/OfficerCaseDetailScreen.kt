@@ -27,6 +27,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.FolderCopy
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PersonAdd
@@ -49,9 +51,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,11 +69,14 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.AppLookups
 import com.example.data.model.CaseDetailModel
 import com.example.data.model.EligibleAssignee
+import com.example.data.model.FileMovementSummary
 import com.example.data.model.LookupItem
 import com.example.data.model.SelectedFile
 import com.example.data.model.SessionState
 import com.example.data.model.formatShortDate
 import com.example.data.model.formatStatusLabel
+import com.example.ui.components.AppTopTabBar
+import com.example.ui.components.AppTopTabItem
 import com.example.ui.components.CaseLifecycleStepper
 import com.example.ui.components.DropdownPickerField
 import com.example.ui.components.EmptyStateCard
@@ -110,6 +113,9 @@ fun OfficerCaseDetailScreen(
   onAcknowledgeCitizenUpdate: () -> Unit,
   onUploadDocument: (visibility: String, docType: String, file: SelectedFile) -> Unit,
   onDownloadDocument: (docId: String, fileName: String) -> Unit,
+  fileMovements: List<FileMovementSummary> = emptyList(),
+  onOpenFileMovements: () -> Unit = {},
+  onDispatchFile: (fileRef: String, fromSec: String, toSec: String, purpose: String, remarks: String) -> Unit = { _, _, _, _, _ -> },
 ) {
   if (caseDetail == null) {
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
@@ -130,6 +136,7 @@ fun OfficerCaseDetailScreen(
   var showReviewDialog by remember { mutableStateOf(false) }
   var showCloseDialog by remember { mutableStateOf(false) }
   var showUploadDialog by remember { mutableStateOf(false) }
+  var showDispatchFileDialog by remember { mutableStateOf(false) }
 
   val canAssign = session.hasAnyPermission("CASE_ASSIGN", "CASE_REASSIGN")
   val canUpdateStatus = session.hasPermission("CASE_UPDATE_STATUS")
@@ -144,14 +151,43 @@ fun OfficerCaseDetailScreen(
   val canClose = session.hasPermission("CASE_CLOSE")
   val canUploadDoc = session.hasPermission("CASE_UPLOAD_DOCUMENT")
   val canDownloadDoc = session.hasPermission("CASE_DOWNLOAD_DOCUMENT")
+  val canDispatchFile = session.hasAnyPermission("FILE_MOVEMENT_MANAGE", "FILE_MOVEMENT_DISPATCH")
 
-  val tabs = listOf("Overview", "Timeline", "Remarks (${caseDetail.remarks.size})", "Docs (${caseDetail.documents.size})", "Transfers")
+  val linkedMovements = remember(fileMovements, caseDetail.referenceNo) {
+    fileMovements.filter {
+      it.grievanceReference.equals(caseDetail.referenceNo, true) ||
+        it.fileReference.contains(caseDetail.referenceNo, true)
+    }
+  }
+  val transfersCount = caseDetail.transfers.size + if (caseDetail.pendingTransferRequest != null) 1 else 0
+  val hearingsOrdersCount = caseDetail.upcomingHearings.size + caseDetail.finalOrders.size
 
-  LazyColumn(
-    modifier = Modifier.fillMaxSize().testTag("officer_case_detail_screen"),
-    contentPadding = PaddingValues(16.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
-  ) {
+  val topTabs = remember(caseDetail, linkedMovements.size, transfersCount, hearingsOrdersCount) {
+    listOf(
+      AppTopTabItem("overview", "Overview"),
+      AppTopTabItem("timeline", "Timeline", caseDetail.history.size),
+      AppTopTabItem("remarks", "Remarks", caseDetail.remarks.size),
+      AppTopTabItem("documents", "Documents", caseDetail.documents.size),
+      AppTopTabItem("transfers", "Transfers", transfersCount),
+      AppTopTabItem("escalations", "Escalations", caseDetail.escalations.size),
+      AppTopTabItem("file_movement", "File Movement", linkedMovements.size),
+      AppTopTabItem("hearings", "Hearings & Orders", hearingsOrdersCount),
+    )
+  }
+
+  Column(modifier = Modifier.fillMaxSize().testTag("officer_case_detail_screen")) {
+    AppTopTabBar(
+      tabs = topTabs,
+      selectedIndex = activeTab,
+      onSelect = { activeTab = it },
+      testTagPrefix = "officer_case_tab",
+    )
+
+    LazyColumn(
+      modifier = Modifier.weight(1f).fillMaxWidth(),
+      contentPadding = PaddingValues(16.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
     // Summary Header Card
     item {
       val (amberBg, amberFg) = adaptiveToneColors("amber")
@@ -409,15 +445,6 @@ fun OfficerCaseDetailScreen(
       }
     }
 
-    // Section Tabs
-    item {
-      ScrollableTabRow(selectedTabIndex = activeTab, edgePadding = 0.dp) {
-        tabs.forEachIndexed { idx, label ->
-          Tab(selected = activeTab == idx, onClick = { activeTab = idx }, text = { Text(label) })
-        }
-      }
-    }
-
     // Tab Body
     when (activeTab) {
       0 -> {
@@ -598,16 +625,34 @@ fun OfficerCaseDetailScreen(
         }
       }
       4 -> {
+        // TRANSFERS TAB
         item {
           Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (caseDetail.transfers.isEmpty() && caseDetail.escalations.isEmpty()) {
+            if (caseDetail.pendingTransferRequest == null && caseDetail.transfers.isEmpty()) {
               EmptyStateCard(
-                title = "No transfers or escalations",
-                message = "Jurisdiction transfers and escalation records will be listed here.",
+                title = "No transfers recorded",
+                message = "Pending transfer requests and completed jurisdiction transfers will appear here.",
               )
             } else {
+              caseDetail.pendingTransferRequest?.let { pending ->
+                val (purpleBg, purpleFg) = adaptiveToneColors("purple")
+                val shape = RoundedCornerShape(16.dp)
+                Card(
+                  modifier = Modifier.fillMaxWidth().appCardShadow(elevation = 4.dp, shape = shape),
+                  shape = shape,
+                  colors = CardDefaults.cardColors(containerColor = purpleBg),
+                  border = BorderStroke(1.dp, purpleFg.copy(alpha = 0.35f)),
+                ) {
+                  Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Pending Transfer Request (${pending.status})", style = MaterialTheme.typography.titleSmall, color = purpleFg, fontWeight = FontWeight.Bold)
+                    Text("Requested by: ${pending.requestedByName ?: "Officer"}", style = MaterialTheme.typography.bodySmall)
+                    Text("Target: ${pending.requestedToJurisdictionName ?: "Same"} · ${pending.requestedToCategoryName ?: "Same"}", style = MaterialTheme.typography.bodySmall)
+                    if (pending.requestReason.isNotBlank()) Text("Reason: ${pending.requestReason}", style = MaterialTheme.typography.bodySmall)
+                  }
+                }
+              }
               if (caseDetail.transfers.isNotEmpty()) {
-                Text("Transfer History", style = MaterialTheme.typography.titleMedium)
+                Text("Completed Transfers (${caseDetail.transfers.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 caseDetail.transfers.forEach { tr ->
                   val trShape = RoundedCornerShape(16.dp)
                   Card(
@@ -620,28 +665,156 @@ fun OfficerCaseDetailScreen(
                       Text(
                         "${tr.fromJurisdictionName ?: "Origin"} → ${tr.toJurisdictionName ?: "Destination"}",
                         style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
                       )
+                      if (!tr.fromCategoryName.isNullOrBlank() || !tr.toCategoryName.isNullOrBlank()) {
+                        Text("${tr.fromCategoryName ?: "—"} → ${tr.toCategoryName ?: "—"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                      }
                       if (tr.reason.isNotBlank()) Text(tr.reason, style = MaterialTheme.typography.bodySmall)
                       Text(formatShortDate(tr.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                   }
                 }
               }
-              if (caseDetail.escalations.isNotEmpty()) {
-                val (redBg, redFg) = adaptiveToneColors("red")
-                Text("Escalations", style = MaterialTheme.typography.titleMedium)
-                caseDetail.escalations.forEach { esc ->
-                  val escShape = RoundedCornerShape(16.dp)
+            }
+          }
+        }
+      }
+      5 -> {
+        // ESCALATIONS TAB
+        item {
+          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (caseDetail.escalations.isEmpty()) {
+              EmptyStateCard(
+                title = "No escalations recorded",
+                message = "Automatic SLA breaches and manual officer escalations will appear here.",
+                actionLabel = if (canEscalate) "Escalate Case" else null,
+                onAction = if (canEscalate) ({
+                  onLoadEligibleAssignees(caseDetail.jurisdictionId ?: session.user.jurisdictionId.orEmpty())
+                  showEscalateDialog = true
+                }) else null,
+              )
+            } else {
+              val (redBg, redFg) = adaptiveToneColors("red")
+              Text("Escalation History (${caseDetail.escalations.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+              caseDetail.escalations.forEach { esc ->
+                val escShape = RoundedCornerShape(16.dp)
+                Card(
+                  modifier = Modifier.fillMaxWidth().appCardShadow(elevation = 4.dp, shape = escShape),
+                  shape = escShape,
+                  colors = CardDefaults.cardColors(containerColor = redBg),
+                  border = BorderStroke(1.dp, redFg.copy(alpha = 0.3f)),
+                ) {
+                  Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Level ${esc.newLevel} · ${esc.escalationType}", style = MaterialTheme.typography.titleSmall, color = redFg, fontWeight = FontWeight.Bold)
+                    Text(esc.reason, style = MaterialTheme.typography.bodySmall)
+                    Text(formatShortDate(esc.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      6 -> {
+        // FILE MOVEMENT TAB (matches CaseFileMovementsPanel.tsx)
+        item {
+          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+              Text("Linked File Custody (${linkedMovements.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+              Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (canDispatchFile) {
+                  OutlinedButton(onClick = { showDispatchFileDialog = true }, shape = RoundedCornerShape(10.dp)) {
+                    Text("Dispatch")
+                  }
+                }
+                TextButton(onClick = onOpenFileMovements) { Text("All Files") }
+              }
+            }
+            if (linkedMovements.isEmpty()) {
+              EmptyStateCard(
+                title = "No file movements for ${caseDetail.referenceNo}",
+                message = "Physical/digital file custody transfers linked to this grievance will appear here.",
+                actionLabel = if (canDispatchFile) "Dispatch File" else "Open File Register",
+                onAction = if (canDispatchFile) ({ showDispatchFileDialog = true }) else onOpenFileMovements,
+              )
+            } else {
+              linkedMovements.forEach { fm ->
+                val fmShape = RoundedCornerShape(16.dp)
+                Card(
+                  modifier = Modifier.fillMaxWidth().appCardShadow(elevation = 4.dp, shape = fmShape),
+                  shape = fmShape,
+                  colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                  border = appCardBorder(),
+                ) {
+                  Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Default.FolderCopy, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                        Text(fm.fileReference, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                      }
+                      StatusPill(fm.status)
+                    }
+                    Text("${fm.fromSection ?: "Origin"} → ${fm.toSection}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Text("Purpose: ${fm.purpose}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Holder: ${fm.currentHolderName ?: "—"} · ${formatShortDate(fm.dispatchedAt)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      else -> {
+        // HEARINGS & ORDERS TAB
+        item {
+          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (caseDetail.upcomingHearings.isEmpty() && caseDetail.finalOrders.isEmpty()) {
+              EmptyStateCard(
+                title = "No linked hearings or orders",
+                message = "Commission hearings and final orders tied to this grievance will appear here.",
+              )
+            } else {
+              if (caseDetail.upcomingHearings.isNotEmpty()) {
+                Text("Hearings (${caseDetail.upcomingHearings.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                caseDetail.upcomingHearings.forEach { h ->
+                  val hShape = RoundedCornerShape(16.dp)
                   Card(
-                    modifier = Modifier.fillMaxWidth().appCardShadow(elevation = 4.dp, shape = escShape),
-                    shape = escShape,
-                    colors = CardDefaults.cardColors(containerColor = redBg),
-                    border = BorderStroke(1.dp, redFg.copy(alpha = 0.3f)),
+                    modifier = Modifier.fillMaxWidth().appCardShadow(elevation = 4.dp, shape = hShape),
+                    shape = hShape,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = appCardBorder(),
                   ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                      Text("Level ${esc.newLevel} · ${esc.escalationType}", style = MaterialTheme.typography.titleSmall, color = redFg)
-                      Text(esc.reason, style = MaterialTheme.typography.bodySmall)
-                      Text(formatShortDate(esc.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                      Icon(Icons.Default.Event, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                      Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                          Text("${h.caseNumber} · ${h.title}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                          StatusPill(h.status)
+                        }
+                        Text("${formatShortDate(h.scheduledAt)} · ${h.mode}${h.venue?.let { " · $it" } ?: ""}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                      }
+                    }
+                  }
+                }
+              }
+              if (caseDetail.finalOrders.isNotEmpty()) {
+                Text("Orders (${caseDetail.finalOrders.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                caseDetail.finalOrders.forEach { o ->
+                  val oShape = RoundedCornerShape(16.dp)
+                  Card(
+                    modifier = Modifier.fillMaxWidth().appCardShadow(elevation = 4.dp, shape = oShape),
+                    shape = oShape,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = appCardBorder(),
+                  ) {
+                    Row(modifier = Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                      Icon(Icons.Default.Gavel, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("${o.title} (${o.orderType})", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text("${o.orderNumber ?: o.caseNumber} · ${formatShortDate(o.orderDate)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        Text(o.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                      }
                     }
                   }
                 }
@@ -653,6 +826,37 @@ fun OfficerCaseDetailScreen(
     }
 
     item { Spacer(Modifier.height(24.dp)) }
+  }
+  }
+
+  if (showDispatchFileDialog) {
+    var fromSec by remember { mutableStateOf(session.user.jurisdictionName ?: "Dispatch Desk") }
+    var toSec by remember { mutableStateOf("") }
+    var purpose by remember { mutableStateOf("") }
+    var remarks by remember { mutableStateOf("") }
+    AlertDialog(
+      onDismissRequest = { showDispatchFileDialog = false },
+      title = { Text("Dispatch Case File") },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Text("File Reference: ${caseDetail.referenceNo}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+          OutlinedTextField(value = fromSec, onValueChange = { fromSec = it }, label = { Text("From Section") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+          OutlinedTextField(value = toSec, onValueChange = { toSec = it }, label = { Text("To Section / Desk *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+          OutlinedTextField(value = purpose, onValueChange = { purpose = it }, label = { Text("Purpose *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+          OutlinedTextField(value = remarks, onValueChange = { remarks = it }, label = { Text("Remarks (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+        }
+      },
+      confirmButton = {
+        TextButton(
+          enabled = toSec.trim().length >= 2 && purpose.trim().length >= 3,
+          onClick = {
+            showDispatchFileDialog = false
+            onDispatchFile(caseDetail.referenceNo, fromSec.trim(), toSec.trim(), purpose.trim(), remarks.trim())
+          },
+        ) { Text("Dispatch") }
+      },
+      dismissButton = { TextButton(onClick = { showDispatchFileDialog = false }) { Text("Cancel") } },
+    )
   }
 
   // ---- ACTION DIALOGS ----

@@ -653,6 +653,9 @@ fun GrievanceApp(vm: GrievanceViewModel = viewModel()) {
                           onAcknowledgeCitizenUpdate = { vm.acknowledgeOfficerCitizenUpdate(currentScreen.id) },
                           onUploadDocument = { vis, type, file -> vm.uploadOfficerDocument(currentScreen.id, vis, type, file) },
                           onDownloadDocument = { docId, name -> vm.downloadCaseDocument(currentScreen.id, docId, name, isInternal = true) },
+                          fileMovements = uiState.fileMovements,
+                          onOpenFileMovements = { vm.navigateTo(AppScreen.OperationWorkspace("movements")) },
+                          onDispatchFile = { ref, from, to, purp, rem -> vm.dispatchFileMovement(ref, from, to, purp, rem) },
                         )
                       } else {
                         CitizenCaseDetailScreen(
