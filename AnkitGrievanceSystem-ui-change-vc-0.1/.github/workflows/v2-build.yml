@@ -1,0 +1,58 @@
+name: V2 Build
+
+on:
+  pull_request:
+    branches:
+      - v2
+      - v2-*
+  push:
+    branches:
+      - v2
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dotnet:
+    name: .NET build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore
+        run: dotnet restore backend-dotnet/Grievance.sln
+      - name: Build
+        run: dotnet build backend-dotnet/Grievance.sln --configuration Release --no-restore
+      - name: API flow tests
+        run: dotnet run --project backend-dotnet/Grievance.ApiTests/Grievance.ApiTests.csproj
+      - name: Backup/restore verification tests
+        run: python3 -m unittest discover -s backend-dotnet/scripts -p 'test_*.py' -v
+
+  web:
+    name: React web build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.13.1
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check web (typecheck, lint, test, build)
+        run: pnpm check

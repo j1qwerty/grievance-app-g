@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Grievance.ApiTests</RootNamespace>
+  </PropertyGroup>
+  <!--
+    The suite drives the API over HTTP as a separate process. Persistence is referenced so the
+    optional module flag resolution can be asserted directly, and the API is referenced so the
+    trusted-proxy allow-list can be asserted: both are process-level configuration that a variable
+    set from the test process could never reach, so an HTTP assertion would pass for the wrong
+    reason. Keeping those two behaviours unit-assertable is also what stops them being silently
+    reverted later.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="../Grievance.Persistence/Grievance.Persistence.csproj" />
+    <ProjectReference Include="../Grievance.Api/Grievance.Api.csproj" />
+  </ItemGroup>
+</Project>

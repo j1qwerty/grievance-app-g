@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><RootNamespace>Grievance.Persistence</RootNamespace></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.10" />
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.4" />
+  </ItemGroup>
+  <ItemGroup><ProjectReference Include="../Grievance.Domain/Grievance.Domain.csproj" /></ItemGroup>
+  <ItemGroup>
+    <Content Include="Database/schema.sql" CopyToOutputDirectory="PreserveNewest" Link="Database/schema.sql" />
+    <Content Include="Database/schema.sqlserver.sql" CopyToOutputDirectory="PreserveNewest" Link="Database/schema.sqlserver.sql" />
+  </ItemGroup>
+</Project>

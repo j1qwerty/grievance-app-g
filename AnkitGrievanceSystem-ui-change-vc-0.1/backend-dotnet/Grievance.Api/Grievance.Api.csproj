@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><RootNamespace>Grievance.Api</RootNamespace><GenerateDocumentationFile>true</GenerateDocumentationFile><NoWarn>$(NoWarn);1591</NoWarn></PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.10" />
+    <PackageReference Include="Scalar.AspNetCore" Version="2.16.16" />
+    <PackageReference Include="ClosedXML" Version="0.105.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.10" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Grievance.Domain/Grievance.Domain.csproj" />
+    <ProjectReference Include="../Grievance.Application/Grievance.Application.csproj" />
+    <ProjectReference Include="../Grievance.Persistence/Grievance.Persistence.csproj" />
+    <ProjectReference Include="../Grievance.Infrastructure/Grievance.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

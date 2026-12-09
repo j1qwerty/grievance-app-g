@@ -1,0 +1,49 @@
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - grievance-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "4000:4000"
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: 4000
+      DATABASE_PATH: /data/grievance.sqlite
+      STORAGE_PATH: /storage
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-development-access-secret-change-me-123456789}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-development-refresh-secret-change-me-12345678}
+      COOKIE_SECURE: "false"
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:5175}
+      DEV_RETURN_OTP: "true"
+      DEV_FILE_SCANNER: allow
+      CACHE_ENABLED: "true"
+      REDIS_CONNECTION: redis:6379,abortConnect=false
+      REDIS_INSTANCE_NAME: "grievance:"
+      CACHE_DEFAULT_SECONDS: 300
+    volumes:
+      - grievance-data:/data
+      - grievance-storage:/storage
+
+volumes:
+  grievance-data:
+  grievance-storage:
+  grievance-redis:

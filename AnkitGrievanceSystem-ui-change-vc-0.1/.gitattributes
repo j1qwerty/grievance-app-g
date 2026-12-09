@@ -1,0 +1,3 @@
+# Lockfiles must stay byte-stable across platforms so that
+# `pnpm install --frozen-lockfile` behaves identically on Windows and Linux CI.
+web/pnpm-lock.yaml text eol=lf

@@ -1,0 +1,12 @@
+global using System.Data;
+global using System.Data.Common;
+global using System.Globalization;
+global using Grievance.Application.Caching;
+global using Grievance.Application.Files;
+global using Grievance.Application.Notifications;
+global using Grievance.Domain.Common;
+global using Grievance.Domain.Configuration;
+global using Grievance.Domain.Identifiers;
+global using Grievance.Domain.Security;
+global using Grievance.Domain.Workflows;
+global using Grievance.Persistence.Database;

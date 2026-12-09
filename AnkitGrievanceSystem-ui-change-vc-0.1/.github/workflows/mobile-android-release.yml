@@ -1,0 +1,103 @@
+name: Mobile Android APK
+
+on:
+  # Publishing is tag-only. Branch pushes never create a GitHub Release.
+  push:
+    tags:
+      - 'mobile-v*'
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: 'API origin or base URL (HTTPS preferred; HTTP temporary test only)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  android-apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.13.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: mobile/pnpm-lock.yaml
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform packages
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web assets for Capacitor
+        working-directory: mobile
+        env:
+          MOBILE_API_URL: ${{ inputs.api_url || vars.MOBILE_API_URL || 'http://147.93.155.185:8081' }}
+        run: |
+          case "$MOBILE_API_URL" in
+            https://*|http://*) ;;
+            *) echo "::error::Provide an API URL starting with https:// or http://."; exit 1 ;;
+          esac
+          if [[ "$MOBILE_API_URL" != */api/v1 ]]; then
+            MOBILE_API_URL="${MOBILE_API_URL%/}/api/v1"
+          fi
+          export VITE_API_URL="$MOBILE_API_URL"
+          pnpm build
+          pnpm exec cap sync android
+
+      - name: Build debug APK
+        working-directory: mobile/android
+        env:
+          BUILD_REF_NAME: ${{ github.ref_name }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          if [[ "$BUILD_REF_NAME" == mobile-v* ]]; then
+            APP_VERSION="${BUILD_REF_NAME#mobile-v}"
+          else
+            APP_VERSION="preview"
+          fi
+          bash ./gradlew --no-daemon assembleDebug \
+            -PmobileVersionCode="$BUILD_NUMBER" \
+            -PmobileVersionName="$APP_VERSION"
+          cp app/build/outputs/apk/debug/app-debug.apk \
+            "app/build/outputs/apk/debug/GrievanceConnect-${APP_VERSION}-debug.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GrievanceConnect-${{ github.ref_name }}-debug-apk
+          path: mobile/android/app/build/outputs/apk/debug/GrievanceConnect-*-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/mobile-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Grievance Connect ${{ github.ref_name }}
+          generate_release_notes: true
+          body: |
+            Installable Android debug APK. The current demo API uses HTTP; authentication traffic is unencrypted. Use this build for temporary testing only and move the API to HTTPS before production use.
+          files: mobile/android/app/build/outputs/apk/debug/GrievanceConnect-*-debug.apk

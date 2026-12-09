@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">Grievance</string>
+    <string name="brand_subtitle">Citizen &amp; Officer Redressal Portal</string>
+    <string name="offline_banner_title">Offline mode</string>
+    <string name="offline_banner_subtitle">Showing saved data. Changes sync when online.</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_my_cases">My Cases</string>
+    <string name="nav_work">Cases</string>
+    <string name="nav_operations">Operations</string>
+    <string name="nav_alerts">Alerts</string>
+    <string name="nav_profile">Profile</string>
+    <string name="action_sign_in">Sign In</string>
+    <string name="action_sign_out">Sign Out</string>
+    <string name="action_submit_grievance">Submit a Grievance</string>
+    <string name="action_track_grievance">Track Grievance</string>
+    <string name="action_sync_now">Sync Now</string>
+    <string name="cd_notifications">Open notifications</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_refresh">Refresh data</string>
+    <string name="cd_close">Close dialog</string>
+</resources>

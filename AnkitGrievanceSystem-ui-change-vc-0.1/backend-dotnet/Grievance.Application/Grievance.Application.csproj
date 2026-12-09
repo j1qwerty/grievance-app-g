@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><RootNamespace>Grievance.Application</RootNamespace></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Grievance.Domain/Grievance.Domain.csproj" />
+    <ProjectReference Include="../Grievance.Persistence/Grievance.Persistence.csproj" />
+  </ItemGroup>
+</Project>
