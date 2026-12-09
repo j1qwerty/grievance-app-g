@@ -49,6 +49,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -106,8 +107,11 @@ fun FileMovementsWorkspaceScreen(
   busy: Boolean,
   onOpenMovement: (String) -> Unit,
   onDispatch: (ref: String, fromSec: String, toSec: String, purpose: String, remarks: String) -> Unit,
+  initialTab: Int = 0,
+  tabNavTick: Int = 0,
 ) {
-  var activeTab by remember { mutableIntStateOf(0) }
+  var activeTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 3)) }
+  LaunchedEffect(initialTab, tabNavTick) { activeTab = initialTab.coerceIn(0, 3) }
   var searchQuery by remember { mutableStateOf("") }
   var sectionFilter by remember { mutableStateOf<String?>(null) }
   var sortBy by remember { mutableStateOf("newest") }
@@ -418,8 +422,11 @@ fun DocumentRepositoryWorkspaceScreen(
   busy: Boolean,
   onOpenDoc: (String) -> Unit,
   onUpload: (title: String, category: String, visibility: String, jurId: String, file: SelectedFile) -> Unit,
+  initialTab: Int = 0,
+  tabNavTick: Int = 0,
 ) {
-  var activeTab by remember { mutableIntStateOf(0) }
+  var activeTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 3)) }
+  LaunchedEffect(initialTab, tabNavTick) { activeTab = initialTab.coerceIn(0, 3) }
   var searchQuery by remember { mutableStateOf("") }
   var categoryFilter by remember { mutableStateOf<String?>(null) }
   var scanFilter by remember { mutableStateOf<String?>(null) }
@@ -753,8 +760,11 @@ fun LegalManagementWorkspaceScreen(
   busy: Boolean,
   onOpenLegalCase: (String) -> Unit,
   onCreateAdviser: (name: String, type: String, enrollment: String, spec: String, mobile: String, email: String, jurId: String) -> Unit,
+  initialTab: Int = 0,
+  tabNavTick: Int = 0,
 ) {
-  var tab by remember { mutableIntStateOf(0) }
+  var tab by remember { mutableIntStateOf(initialTab.coerceIn(0, 3)) }
+  LaunchedEffect(initialTab, tabNavTick) { tab = initialTab.coerceIn(0, 3) }
   var showAddAdviser by remember { mutableStateOf(false) }
 
   var caseSearch by remember { mutableStateOf("") }
@@ -1380,8 +1390,11 @@ fun ComplianceWorkspaceScreen(
   busy: Boolean,
   onOpenCompliance: (String) -> Unit,
   onCreateObligation: (legalCaseId: String, title: String, desc: String, party: String, dueDate: String, priority: String) -> Unit,
+  initialTab: Int = 0,
+  tabNavTick: Int = 0,
 ) {
-  var activeTab by remember { mutableIntStateOf(0) }
+  var activeTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
+  LaunchedEffect(initialTab, tabNavTick) { activeTab = initialTab.coerceIn(0, 4) }
   var searchQuery by remember { mutableStateOf("") }
   var priorityFilter by remember { mutableStateOf<String?>(null) }
   var statusFilter by remember { mutableStateOf<String?>(null) }
@@ -1837,9 +1850,12 @@ fun ReportsAndMisWorkspaceScreen(
   onCreateSchedule: (name: String, reportType: String, format: String, frequency: String, emails: String) -> Unit,
   onToggleSchedule: (id: String, active: Boolean) -> Unit,
   onRunSchedule: (String) -> Unit,
+  initialTab: Int = 0,
+  tabNavTick: Int = 0,
 ) {
   val canExport = session.hasPermission("REPORT_EXPORT")
-  var activeTab by remember { mutableIntStateOf(0) }
+  var activeTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 3)) }
+  LaunchedEffect(initialTab, tabNavTick) { activeTab = initialTab.coerceIn(0, 3) }
   var searchQuery by remember { mutableStateOf("") }
   var frequencyFilter by remember { mutableStateOf<String?>(null) }
   var sortBy by remember { mutableStateOf("value") }

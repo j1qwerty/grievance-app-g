@@ -74,6 +74,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -141,8 +142,11 @@ fun CitizenHomeScreen(
   onSubmitDraftNow: (OfflineDraftModel) -> Unit,
   onDeleteDraft: (Long) -> Unit,
   onOpenHelp: () -> Unit,
+  initialTab: Int = 0,
+  tabNavTick: Int = 0,
 ) {
-  var selectedTab by remember { mutableIntStateOf(0) }
+  var selectedTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 2)) }
+  LaunchedEffect(initialTab, tabNavTick) { selectedTab = initialTab.coerceIn(0, 2) }
   val topTabs = remember {
     listOf(
       AppTopTabItem("overview", "Overview"),
@@ -846,8 +850,11 @@ fun CitizenCasesScreen(
   onRefresh: () -> Unit,
   onOpenCase: (String) -> Unit,
   onSubmitNew: () -> Unit,
+  initialTab: Int = 0,
+  tabNavTick: Int = 0,
 ) {
-  var selectedTab by remember { mutableIntStateOf(0) }
+  var selectedTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 3)) }
+  LaunchedEffect(initialTab, tabNavTick) { selectedTab = initialTab.coerceIn(0, 3) }
   var query by remember { mutableStateOf("") }
   var selectedCategory by remember { mutableStateOf("") }
   var selectedPriority by remember { mutableStateOf("") }
@@ -1357,8 +1364,11 @@ private fun DeclarationRow(
 fun CitizenHelpScreen(
   onTrackClick: () -> Unit,
   onSubmitClick: () -> Unit,
+  initialTab: Int = 0,
+  tabNavTick: Int = 0,
 ) {
-  var selectedTab by remember { mutableIntStateOf(0) }
+  var selectedTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 2)) }
+  LaunchedEffect(initialTab, tabNavTick) { selectedTab = initialTab.coerceIn(0, 2) }
   val tabs = remember {
     listOf(
       AppTopTabItem("faq", "FAQ"),

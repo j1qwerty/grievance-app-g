@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Menu
@@ -67,8 +68,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -87,7 +92,7 @@ import com.example.data.local.SessionPreferences
 import com.example.data.model.ActorType
 import com.example.ui.components.AppDrawerContent
 import com.example.ui.components.OfflineStatusBanner
-import com.example.ui.screens.AuthBottomSheet
+import com.example.ui.screens.AuthFullScreen
 import com.example.ui.screens.CitizenCaseDetailScreen
 import com.example.ui.screens.CitizenCasesScreen
 import com.example.ui.screens.CitizenHelpScreen
@@ -182,11 +187,67 @@ fun GrievanceApp(vm: GrievanceViewModel = viewModel()) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    BackHandler(enabled = drawerState.isOpen) {
+    var screenTabs by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var tabNavTick by remember { mutableIntStateOf(0) }
+    var lastBackPressMs by remember { mutableLongStateOf(0L) }
+
+    fun setScreenTab(key: String, tabIndex: Int) {
+      screenTabs = screenTabs + (key to tabIndex)
+      tabNavTick++
+    }
+
+    val navTabs = remember(uiState.isInternal) {
+      if (uiState.isInternal) {
+        listOf(
+          NavTab(AppScreen.OfficerDashboard, "Dashboard", Icons.Default.Dashboard, "nav_officer_dashboard"),
+          NavTab(AppScreen.OfficerQueue, "Grievances", Icons.AutoMirrored.Filled.Assignment, "nav_officer_queue"),
+          NavTab(AppScreen.OperationWorkspace("hearings"), "Cases", Icons.Default.Gavel, "nav_officer_cases"),
+          NavTab(AppScreen.OfficerOperations, "Operations", Icons.Default.Workspaces, "nav_officer_ops"),
+          NavTab(AppScreen.Profile, "Profile", Icons.Default.Person, "nav_profile"),
+        )
+      } else {
+        listOf(
+          NavTab(AppScreen.Home, "Home", Icons.Default.Home, "nav_home"),
+          NavTab(AppScreen.TrackGrievance, "Track", Icons.Default.Search, "nav_track"),
+          NavTab(AppScreen.CitizenCases, "My Cases", Icons.Default.FolderOpen, "nav_my_cases", requiresCitizenAuth = true),
+          NavTab(AppScreen.Profile, "Profile", Icons.Default.Person, "nav_profile"),
+        )
+      }
+    }
+
+    val currentScreen = uiState.currentScreen
+    val defaultHomeScreen = if (uiState.isInternal) AppScreen.OfficerDashboard else AppScreen.Home
+    val isRootTab = uiState.backStack.size <= 1 && navTabs.any { it.screen == currentScreen }
+
+    // Back navigation hierarchy:
+    // 1. Close drawer if open
+    // 2. Pop sub-screen backstack if depth > 1
+    // 3. On any secondary main tab, return to Dashboard / Home tab
+    // 4. On Dashboard / Home tab, warn once and exit on double back press
+    BackHandler(enabled = drawerState.isOpen && !uiState.showAuthSheet) {
       scope.launch { drawerState.close() }
     }
-    BackHandler(enabled = !drawerState.isOpen && uiState.backStack.size > 1) {
+    BackHandler(enabled = !drawerState.isOpen && !uiState.showAuthSheet && uiState.backStack.size > 1) {
       vm.navigateBack()
+    }
+    BackHandler(
+      enabled = !drawerState.isOpen && !uiState.showAuthSheet && uiState.backStack.size <= 1 && currentScreen != defaultHomeScreen,
+    ) {
+      vm.switchRootTab(defaultHomeScreen)
+    }
+    BackHandler(
+      enabled = !drawerState.isOpen && !uiState.showAuthSheet && uiState.backStack.size <= 1 && currentScreen == defaultHomeScreen,
+    ) {
+      val now = System.currentTimeMillis()
+      if (now - lastBackPressMs < 2500L) {
+        (context as? Activity)?.finish()
+      } else {
+        lastBackPressMs = now
+        scope.launch {
+          snackbarHostState.currentSnackbarData?.dismiss()
+          snackbarHostState.showSnackbar("Press back again to exit Grievance")
+        }
+      }
     }
 
     LaunchedEffect(Unit) {
@@ -212,41 +273,20 @@ fun GrievanceApp(vm: GrievanceViewModel = viewModel()) {
       }
     }
 
-    val navTabs = remember(uiState.isInternal) {
-      if (uiState.isInternal) {
-        listOf(
-          NavTab(AppScreen.OfficerDashboard, "Dashboard", Icons.Default.Dashboard, "nav_officer_dashboard"),
-          NavTab(AppScreen.OfficerQueue, "Queue", Icons.AutoMirrored.Filled.Assignment, "nav_officer_queue"),
-          NavTab(AppScreen.OfficerOperations, "Operations", Icons.Default.Workspaces, "nav_officer_ops"),
-          NavTab(AppScreen.Profile, "Profile", Icons.Default.Person, "nav_profile"),
-        )
-      } else {
-        listOf(
-          NavTab(AppScreen.Home, "Home", Icons.Default.Home, "nav_home"),
-          NavTab(AppScreen.TrackGrievance, "Track", Icons.Default.Search, "nav_track"),
-          NavTab(AppScreen.CitizenCases, "My Cases", Icons.Default.FolderOpen, "nav_my_cases", requiresCitizenAuth = true),
-          NavTab(AppScreen.Profile, "Profile", Icons.Default.Person, "nav_profile"),
-        )
-      }
-    }
-
-    val currentScreen = uiState.currentScreen
-    val isRootTab = uiState.backStack.size <= 1 && navTabs.any { it.screen == currentScreen }
-
     val topBarTitle = when (currentScreen) {
       AppScreen.Home, AppScreen.OfficerDashboard -> "Grievance"
       AppScreen.TrackGrievance -> "Track Grievance"
       AppScreen.CitizenCases -> "My Grievances"
       AppScreen.SubmitGrievance -> "Submit Grievance"
       AppScreen.Help -> "Help & Guide"
-      AppScreen.OfficerQueue -> "Officer Queue"
+      AppScreen.OfficerQueue -> "Grievances"
       AppScreen.OfficerOperations -> "Operations Hub"
       AppScreen.HelpdeskIntake -> "Helpdesk Intake"
       AppScreen.Notifications -> "Notifications"
-      AppScreen.Profile -> "Profile & Offline"
+      AppScreen.Profile -> "Settings & Profile"
       is AppScreen.CaseDetail -> uiState.selectedCase?.referenceNo?.ifBlank { "Case Details" } ?: "Case Details"
       is AppScreen.OperationWorkspace -> when (currentScreen.moduleId) {
-        "hearings" -> "Hearings & Cases"
+        "hearings" -> "Hearings & Legal Cases"
         "notices" -> "Notice Management"
         "movements" -> "File Movements"
         "repository" -> "Document Repository"
@@ -265,21 +305,30 @@ fun GrievanceApp(vm: GrievanceViewModel = viewModel()) {
 
     ModalNavigationDrawer(
       drawerState = drawerState,
-      gesturesEnabled = isRootTab,
+      gesturesEnabled = isRootTab && !uiState.showAuthSheet,
       drawerContent = {
         AppDrawerContent(
           session = uiState.session,
           currentScreen = currentScreen,
           officerQueueKind = uiState.officerQueueKind,
+          screenTabs = screenTabs,
           isOnline = uiState.isOnline,
           isDarkTheme = isDarkTheme,
           unreadNotifications = unreadNotifications,
           cachedCaseCount = cachedCaseCount,
           onToggleTheme = { vm.toggleTheme(isDarkTheme) },
           onNavigateRoot = { screen -> vm.switchRootTab(screen) },
+          onNavigateRootWithTab = { screen, key, tabIndex ->
+            setScreenTab(key, tabIndex)
+            vm.switchRootTab(screen)
+          },
           onNavigateScreen = { screen ->
             if (screen == AppScreen.SubmitGrievance) vm.openSubmitWithDraft(null)
             else vm.navigateTo(screen)
+          },
+          onNavigateScreenWithTab = { screen, key, tabIndex ->
+            setScreenTab(key, tabIndex)
+            vm.navigateTo(screen)
           },
           onOpenOfficerQueue = { kind ->
             vm.selectOfficerQueue(kind)
@@ -464,7 +513,15 @@ fun GrievanceApp(vm: GrievanceViewModel = viewModel()) {
                             }
                           },
                           icon = { Icon(tab.icon, contentDescription = tab.label) },
-                          label = { Text(tab.label, maxLines = 1, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) },
+                          label = {
+                            Text(
+                              text = tab.label,
+                              maxLines = 1,
+                              softWrap = false,
+                              overflow = TextOverflow.Ellipsis,
+                              fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            )
+                          },
                           colors = NavigationBarItemDefaults.colors(
                             indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                             selectedIconColor = MaterialTheme.colorScheme.primary,
@@ -529,6 +586,8 @@ fun GrievanceApp(vm: GrievanceViewModel = viewModel()) {
                       onSubmitDraftNow = { draft -> vm.submitDraftDirectly(draft) },
                       onDeleteDraft = { id -> vm.deleteOfflineDraft(id) },
                       onOpenHelp = { vm.navigateTo(AppScreen.Help) },
+                      initialTab = screenTabs["citizen_home"] ?: 0,
+                      tabNavTick = tabNavTick,
                     )
 
                     AppScreen.TrackGrievance -> TrackGrievanceScreen(
@@ -543,6 +602,8 @@ fun GrievanceApp(vm: GrievanceViewModel = viewModel()) {
                       onRefresh = { vm.loadCitizenCases() },
                       onOpenCase = { id -> vm.navigateTo(AppScreen.CaseDetail(id, isInternal = false)) },
                       onSubmitNew = { vm.openSubmitWithDraft(null) },
+                      initialTab = screenTabs["citizen_cases"] ?: 0,
+                      tabNavTick = tabNavTick,
                     )
 
                     AppScreen.SubmitGrievance -> SubmitGrievanceScreen(
@@ -566,6 +627,8 @@ fun GrievanceApp(vm: GrievanceViewModel = viewModel()) {
                         if (uiState.session == null) vm.openAuthSheet(staffDefault = false)
                         else vm.openSubmitWithDraft(null)
                       },
+                      initialTab = screenTabs["citizen_help"] ?: 0,
+                      tabNavTick = tabNavTick,
                     )
 
                     AppScreen.OfficerDashboard -> {
@@ -583,6 +646,8 @@ fun GrievanceApp(vm: GrievanceViewModel = viewModel()) {
                           onOpenHelpdesk = { vm.navigateTo(AppScreen.HelpdeskIntake) },
                           onOpenCase = { id -> vm.navigateTo(AppScreen.CaseDetail(id, isInternal = true)) },
                           onRefresh = { vm.syncAllData(silent = false) },
+                          initialTab = screenTabs["officer_dashboard"] ?: 0,
+                          tabNavTick = tabNavTick,
                         )
                       }
                     }
@@ -686,6 +751,8 @@ fun GrievanceApp(vm: GrievanceViewModel = viewModel()) {
                             onOpenLegalCase = { id -> vm.navigateTo(AppScreen.LegalCaseDetail(id)) },
                             onCreateLegalCase = { t, ty, j, d, c, p, r, m -> vm.createLegalCase(t, ty, j, d, c, p, r, m) },
                             onShareWhatsApp = { cid, hid, m -> vm.shareHearingWhatsApp(cid, hid, m) },
+                            initialTab = screenTabs["hearings"] ?: 0,
+                            tabNavTick = tabNavTick,
                           )
                           "notices" -> NoticesWorkspaceScreen(
                             session = session,
@@ -695,6 +762,8 @@ fun GrievanceApp(vm: GrievanceViewModel = viewModel()) {
                             busy = uiState.busy,
                             onOpenNotice = { id -> vm.navigateTo(AppScreen.NoticeDetail(id)) },
                             onCreateNotice = { ty, j, s, b, r, m, e -> vm.createNotice(ty, j, s, b, r, m, e) },
+                            initialTab = screenTabs["notices"] ?: 0,
+                            tabNavTick = tabNavTick,
                           )
                           "movements" -> FileMovementsWorkspaceScreen(
                             session = session,
@@ -702,6 +771,8 @@ fun GrievanceApp(vm: GrievanceViewModel = viewModel()) {
                             busy = uiState.busy,
                             onOpenMovement = { id -> vm.navigateTo(AppScreen.FileMovementDetail(id)) },
                             onDispatch = { ref, from, to, purp, rem -> vm.dispatchFileMovement(ref, from, to, purp, rem) },
+                            initialTab = screenTabs["movements"] ?: 0,
+                            tabNavTick = tabNavTick,
                           )
                           "repository" -> DocumentRepositoryWorkspaceScreen(
                             session = session,
@@ -710,6 +781,8 @@ fun GrievanceApp(vm: GrievanceViewModel = viewModel()) {
                             busy = uiState.busy,
                             onOpenDoc = { id -> vm.navigateTo(AppScreen.RepoDocumentDetail(id)) },
                             onUpload = { t, c, v, j, f -> vm.uploadRepoDocument(t, c, v, j, f) },
+                            initialTab = screenTabs["repository"] ?: 0,
+                            tabNavTick = tabNavTick,
                           )
                           "legal" -> LegalManagementWorkspaceScreen(
                             session = session,
@@ -719,6 +792,8 @@ fun GrievanceApp(vm: GrievanceViewModel = viewModel()) {
                             busy = uiState.busy,
                             onOpenLegalCase = { id -> vm.navigateTo(AppScreen.LegalMgmtCaseDetail(id)) },
                             onCreateAdviser = { n, ty, en, sp, m, e, j -> vm.createLegalAdviser(n, ty, en, sp, m, e, j) },
+                            initialTab = screenTabs["legal"] ?: 0,
+                            tabNavTick = tabNavTick,
                           )
                           "compliance" -> ComplianceWorkspaceScreen(
                             session = session,
@@ -727,6 +802,8 @@ fun GrievanceApp(vm: GrievanceViewModel = viewModel()) {
                             busy = uiState.busy,
                             onOpenCompliance = { id -> vm.navigateTo(AppScreen.ComplianceDetail(id)) },
                             onCreateObligation = { cid, t, d, p, due, pri -> vm.createComplianceObligation(cid, t, d, p, due, pri) },
+                            initialTab = screenTabs["compliance"] ?: 0,
+                            tabNavTick = tabNavTick,
                           )
                           "reports" -> ReportsAndMisWorkspaceScreen(
                             session = session,
@@ -740,6 +817,8 @@ fun GrievanceApp(vm: GrievanceViewModel = viewModel()) {
                             onCreateSchedule = { n, rt, f, fr, em -> vm.createReportSchedule(n, rt, f, fr, em) },
                             onToggleSchedule = { id, act -> vm.toggleReportSchedule(id, act) },
                             onRunSchedule = { id -> vm.runReportSchedule(id) },
+                            initialTab = screenTabs["reports"] ?: 0,
+                            tabNavTick = tabNavTick,
                           )
                         }
                       }
@@ -845,6 +924,8 @@ fun GrievanceApp(vm: GrievanceViewModel = viewModel()) {
                       onFilterChannel = { ch -> vm.refreshNotifications(ch) },
                       onClickNotification = { id, gid -> vm.markNotificationRead(id, gid) },
                       onMarkAllRead = { vm.markAllNotificationsRead() },
+                      initialTab = screenTabs["notifications"] ?: 0,
+                      tabNavTick = tabNavTick,
                     )
 
                     AppScreen.Profile -> ProfileScreen(
@@ -878,7 +959,7 @@ fun GrievanceApp(vm: GrievanceViewModel = viewModel()) {
     }
 
     if (uiState.showAuthSheet) {
-      AuthBottomSheet(
+      AuthFullScreen(
         defaultStaff = uiState.authDefaultStaff,
         busy = uiState.busy,
         baseUrl = baseUrl,

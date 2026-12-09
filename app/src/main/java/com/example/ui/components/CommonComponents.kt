@@ -1025,7 +1025,7 @@ fun ServerConfigDialog(
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
-          text = "Enter your Grievance API base URL (e.g. http://147.93.155.185:8081/api/v1 or https://api.example.gov.in/api/v1).",
+          text = "Enter your Grievance API base URL (e.g. http://147.93.155.185:8093/api/v1 or https://api.example.gov.in/api/v1).",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

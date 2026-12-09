@@ -57,6 +57,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -102,8 +103,23 @@ fun NotificationsScreen(
   onFilterChannel: (String?) -> Unit,
   onClickNotification: (id: String, grievanceId: String?) -> Unit,
   onMarkAllRead: () -> Unit,
+  initialTab: Int = 0,
+  tabNavTick: Int = 0,
 ) {
-  var activeTab by remember { mutableIntStateOf(0) }
+  var activeTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 4)) }
+  LaunchedEffect(initialTab, tabNavTick) {
+    val target = initialTab.coerceIn(0, 4)
+    if (activeTab != target) {
+      activeTab = target
+      val ch = when (target) {
+        2 -> "IN_APP"
+        3 -> "EMAIL"
+        4 -> "SMS"
+        else -> null
+      }
+      onFilterChannel(ch)
+    }
+  }
   var searchQuery by remember { mutableStateOf("") }
   var deliveryFilter by remember { mutableStateOf<String?>(null) }
   var sortBy by remember { mutableStateOf("newest") }
@@ -303,38 +319,18 @@ fun ProfileScreen(
   onChangeOfficerPassword: (current: String, next: String) -> Unit,
   onLogout: () -> Unit,
 ) {
-  var activeTab by remember { mutableIntStateOf(0) }
   var showServerDialog by remember { mutableStateOf(false) }
   var showEditCitizen by remember { mutableStateOf(false) }
   var showVerifyEmail by remember { mutableStateOf(false) }
   var showEditOfficer by remember { mutableStateOf(false) }
   var showChangePassword by remember { mutableStateOf(false) }
 
-  val topTabs = remember {
-    listOf(
-      AppTopTabItem("account", "Account"),
-      AppTopTabItem("security", "Security"),
-      AppTopTabItem("appearance", "Appearance"),
-      AppTopTabItem("offline", "Offline & Server"),
-    )
-  }
-
-  Column(modifier = Modifier.fillMaxSize().testTag("profile_screen")) {
-    AppTopTabBar(
-      tabs = topTabs,
-      selectedIndex = activeTab,
-      onSelect = { activeTab = it },
-      testTagPrefix = "profile_tab",
-    )
-
-    LazyColumn(
-      modifier = Modifier.weight(1f).fillMaxWidth(),
-      contentPadding = PaddingValues(16.dp),
-      verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-      when (activeTab) {
-        0 -> {
-          item {
+  LazyColumn(
+    modifier = Modifier.fillMaxSize().testTag("profile_screen"),
+    contentPadding = PaddingValues(16.dp),
+    verticalArrangement = Arrangement.spacedBy(14.dp),
+  ) {
+    item {
             val shape = RoundedCornerShape(20.dp)
             Card(
               modifier = Modifier.fillMaxWidth().appCardShadow(elevation = 6.dp, shape = shape),
@@ -430,11 +426,9 @@ fun ProfileScreen(
                 }
               }
             }
-          }
-        }
+    }
 
-        1 -> {
-          item {
+    item {
             val shape = RoundedCornerShape(20.dp)
             Card(
               modifier = Modifier.fillMaxWidth().appCardShadow(elevation = 6.dp, shape = shape),
@@ -477,28 +471,10 @@ fun ProfileScreen(
                   }
                 }
               }
-            }
-          }
+      }
+    }
 
-          if (session != null) {
-            item {
-              OutlinedButton(
-                onClick = onLogout,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().height(50.dp).testTag("profile_logout_btn"),
-              ) {
-                Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Sign Out")
-              }
-            }
-          }
-        }
-
-        2 -> {
-          item {
+    item {
             val shape = RoundedCornerShape(20.dp)
             Card(
               modifier = Modifier.fillMaxWidth().appCardShadow(elevation = 6.dp, shape = shape),
@@ -540,12 +516,10 @@ fun ProfileScreen(
                   )
                 }
               }
-            }
-          }
-        }
+      }
+    }
 
-        3 -> {
-          item {
+    item {
             val shape = RoundedCornerShape(20.dp)
             Card(
               modifier = Modifier.fillMaxWidth().appCardShadow(elevation = 6.dp, shape = shape),
@@ -605,14 +579,27 @@ fun ProfileScreen(
                 ) {
                   Text("Change Server URL")
                 }
-              }
-            }
-          }
         }
       }
-
-      item { Spacer(Modifier.height(24.dp)) }
     }
+
+    if (session != null) {
+      item {
+        OutlinedButton(
+          onClick = onLogout,
+          colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+          border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f)),
+          shape = RoundedCornerShape(14.dp),
+          modifier = Modifier.fillMaxWidth().height(50.dp).testTag("profile_logout_btn"),
+        ) {
+          Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+          Spacer(Modifier.width(6.dp))
+          Text("Sign Out")
+        }
+      }
+    }
+
+    item { Spacer(Modifier.height(24.dp)) }
   }
 
   if (showServerDialog) {

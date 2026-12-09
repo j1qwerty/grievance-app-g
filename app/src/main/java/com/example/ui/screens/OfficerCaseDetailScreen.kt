@@ -3,9 +3,17 @@ package com.example.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,8 +37,10 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.FolderCopy
 import androidx.compose.material.icons.filled.Gavel
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -62,9 +73,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AppLookups
 import com.example.data.model.CaseDetailModel
@@ -341,105 +355,362 @@ fun OfficerCaseDetailScreen(
       }
     }
 
-    // Workflow Action Chips
+    // Modern In-Page Officer Action Deck (2–3 primary actions + inline expandable More menu)
     item {
-      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("OFFICER ACTIONS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-        Row(
-          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          if (canAssign) {
-            AssistChip(
+      var moreActionsExpanded by remember(caseDetail.id) { mutableStateOf(false) }
+
+      val actionItems = buildList {
+        if (canAssign) {
+          add(
+            OfficerQuickAction(
+              id = "assign",
+              label = if (caseDetail.currentAssigneeId == null) "Assign Officer" else "Reassign Officer",
+              shortLabel = if (caseDetail.currentAssigneeId == null) "Assign" else "Reassign",
+              icon = Icons.Default.PersonAdd,
+              tone = "blue",
+              testTag = "action_assign",
               onClick = {
                 onLoadEligibleAssignees(caseDetail.jurisdictionId ?: session.user.jurisdictionId.orEmpty())
                 showAssignDialog = true
               },
-              label = { Text(if (caseDetail.currentAssigneeId == null) "Assign" else "Reassign") },
-              leadingIcon = { Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp)) },
-              modifier = Modifier.testTag("action_assign"),
-            )
-          }
-          if (canUpdateStatus) {
-            AssistChip(
+            ),
+          )
+        }
+        if (canUpdateStatus) {
+          add(
+            OfficerQuickAction(
+              id = "status",
+              label = "Update Status",
+              shortLabel = "Status",
+              icon = Icons.Default.EditNote,
+              tone = "purple",
+              testTag = "action_status",
               onClick = { showStatusDialog = true },
-              label = { Text("Update Status") },
-              leadingIcon = { Icon(Icons.Default.EditNote, contentDescription = null, modifier = Modifier.size(18.dp)) },
-              modifier = Modifier.testTag("action_status"),
-            )
-          }
-          if (canAddInternal || canAddPublic) {
-            AssistChip(
+            ),
+          )
+        }
+        if (canAddInternal || canAddPublic) {
+          add(
+            OfficerQuickAction(
+              id = "remark",
+              label = "Add Remark",
+              shortLabel = "Remark",
+              icon = Icons.AutoMirrored.Filled.Comment,
+              tone = "blue",
+              testTag = "action_remark",
               onClick = { showRemarkDialog = true },
-              label = { Text("Add Remark") },
-              leadingIcon = { Icon(Icons.AutoMirrored.Filled.Comment, contentDescription = null, modifier = Modifier.size(18.dp)) },
-              modifier = Modifier.testTag("action_remark"),
-            )
-          }
-          if (canRequestTransfer) {
-            AssistChip(
+            ),
+          )
+        }
+        if (canResolve) {
+          add(
+            OfficerQuickAction(
+              id = "resolve",
+              label = "Resolve Case",
+              shortLabel = "Resolve",
+              icon = Icons.Default.TaskAlt,
+              tone = "green",
+              testTag = "action_resolve",
+              onClick = { showResolveDialog = true },
+            ),
+          )
+        }
+        if (canRequestTransfer) {
+          add(
+            OfficerQuickAction(
+              id = "transfer_req",
+              label = "Request Transfer",
+              shortLabel = "Req Transfer",
+              icon = Icons.Default.SwapHoriz,
+              tone = "amber",
+              testTag = "action_transfer_request",
               onClick = {
                 onLoadTransferDesignations(caseDetail.id)
                 showTransferReqDialog = true
               },
-              label = { Text("Request Transfer") },
-              leadingIcon = { Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp)) },
-              modifier = Modifier.testTag("action_transfer_request"),
-            )
-          }
-          if (canDirectTransfer) {
-            AssistChip(
+            ),
+          )
+        }
+        if (canDirectTransfer) {
+          add(
+            OfficerQuickAction(
+              id = "direct_transfer",
+              label = "Direct Transfer",
+              shortLabel = "Transfer",
+              icon = Icons.Default.SwapHoriz,
+              tone = "amber",
+              testTag = "action_direct_transfer",
               onClick = {
                 onLoadEligibleAssignees(caseDetail.jurisdictionId ?: session.user.jurisdictionId.orEmpty())
                 showDirectTransferDialog = true
               },
-              label = { Text("Direct Transfer") },
-              leadingIcon = { Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp)) },
-              modifier = Modifier.testTag("action_direct_transfer"),
-            )
-          }
-          if (canEscalate) {
-            AssistChip(
+            ),
+          )
+        }
+        if (canEscalate) {
+          add(
+            OfficerQuickAction(
+              id = "escalate",
+              label = "Escalate Case",
+              shortLabel = "Escalate",
+              icon = Icons.Default.WarningAmber,
+              tone = "red",
+              testTag = "action_escalate",
               onClick = {
                 onLoadEligibleAssignees(caseDetail.jurisdictionId ?: session.user.jurisdictionId.orEmpty())
                 showEscalateDialog = true
               },
-              label = { Text("Escalate") },
-              leadingIcon = { Icon(Icons.Default.WarningAmber, contentDescription = null, modifier = Modifier.size(18.dp)) },
-              modifier = Modifier.testTag("action_escalate"),
-            )
-          }
-          if (canResolve) {
-            AssistChip(
-              onClick = { showResolveDialog = true },
-              label = { Text("Resolve") },
-              leadingIcon = { Icon(Icons.Default.TaskAlt, contentDescription = null, modifier = Modifier.size(18.dp)) },
-              modifier = Modifier.testTag("action_resolve"),
-            )
-          }
-          if (canReview) {
-            AssistChip(
+            ),
+          )
+        }
+        if (canReview) {
+          add(
+            OfficerQuickAction(
+              id = "review",
+              label = "Review Resolution",
+              shortLabel = "Review",
+              icon = Icons.Default.RateReview,
+              tone = "blue",
+              testTag = "action_review",
               onClick = { showReviewDialog = true },
-              label = { Text("Review") },
-              leadingIcon = { Icon(Icons.Default.RateReview, contentDescription = null, modifier = Modifier.size(18.dp)) },
-              modifier = Modifier.testTag("action_review"),
-            )
-          }
-          if (canClose) {
-            AssistChip(
+            ),
+          )
+        }
+        if (canClose) {
+          add(
+            OfficerQuickAction(
+              id = "close",
+              label = "Close Grievance",
+              shortLabel = "Close",
+              icon = Icons.Default.CheckCircle,
+              tone = "green",
+              testTag = "action_close",
               onClick = { showCloseDialog = true },
-              label = { Text("Close") },
-              leadingIcon = { Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp)) },
-              modifier = Modifier.testTag("action_close"),
-            )
-          }
-          if (canUploadDoc) {
-            AssistChip(
+            ),
+          )
+        }
+        if (canUploadDoc) {
+          add(
+            OfficerQuickAction(
+              id = "upload",
+              label = "Upload Document",
+              shortLabel = "Upload",
+              icon = Icons.Default.UploadFile,
+              tone = "purple",
+              testTag = "action_upload_doc",
               onClick = { showUploadDialog = true },
-              label = { Text("Upload Doc") },
-              leadingIcon = { Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp)) },
-              modifier = Modifier.testTag("action_upload_doc"),
-            )
+            ),
+          )
+        }
+      }
+
+      if (actionItems.isNotEmpty()) {
+        val showMore = actionItems.size > 3
+        val primaryActions = if (showMore) actionItems.take(2) else actionItems
+        val overflowActions = if (showMore) actionItems.drop(2) else emptyList()
+        val deckShape = RoundedCornerShape(18.dp)
+
+        Card(
+          modifier = Modifier.fillMaxWidth().appCardShadow(elevation = 5.dp, shape = deckShape),
+          shape = deckShape,
+          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+          border = appCardBorder(),
+        ) {
+          Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                "OFFICER ACTIONS",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+              )
+              Text(
+                "${actionItems.size} available",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              primaryActions.forEachIndexed { idx, action ->
+                val isPrimaryCta = idx == 0
+                val (toneBg, toneFg) = adaptiveToneColors(action.tone)
+                Surface(
+                  modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(enabled = !busy) {
+                      moreActionsExpanded = false
+                      action.onClick()
+                    }
+                    .testTag(action.testTag),
+                  shape = RoundedCornerShape(14.dp),
+                  color = if (isPrimaryCta) MaterialTheme.colorScheme.primary else toneBg,
+                  border = if (isPrimaryCta) null else BorderStroke(1.dp, toneFg.copy(alpha = 0.25f)),
+                ) {
+                  Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                  ) {
+                    Icon(
+                      imageVector = action.icon,
+                      contentDescription = null,
+                      tint = if (isPrimaryCta) MaterialTheme.colorScheme.onPrimary else toneFg,
+                      modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                      text = action.shortLabel,
+                      style = MaterialTheme.typography.labelLarge,
+                      fontWeight = FontWeight.SemiBold,
+                      color = if (isPrimaryCta) MaterialTheme.colorScheme.onPrimary else toneFg,
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis,
+                    )
+                  }
+                }
+              }
+
+              if (showMore) {
+                Surface(
+                  modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable(enabled = !busy) { moreActionsExpanded = !moreActionsExpanded }
+                    .testTag("officer_actions_more_btn"),
+                  shape = RoundedCornerShape(14.dp),
+                  color = if (moreActionsExpanded) {
+                    MaterialTheme.colorScheme.primaryContainer
+                  } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                  },
+                  border = BorderStroke(
+                    1.dp,
+                    if (moreActionsExpanded) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                  ),
+                ) {
+                  Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                  ) {
+                    Icon(
+                      imageVector = if (moreActionsExpanded) Icons.Default.ExpandLess else Icons.Default.MoreHoriz,
+                      contentDescription = if (moreActionsExpanded) "Hide more actions" else "Show more actions",
+                      tint = MaterialTheme.colorScheme.primary,
+                      modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                      text = if (moreActionsExpanded) "Less" else "More",
+                      style = MaterialTheme.typography.labelLarge,
+                      fontWeight = FontWeight.SemiBold,
+                      color = MaterialTheme.colorScheme.primary,
+                    )
+                    if (!moreActionsExpanded) {
+                      Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                      ) {
+                        Text(
+                          text = "+${overflowActions.size}",
+                          style = MaterialTheme.typography.labelSmall,
+                          fontWeight = FontWeight.Bold,
+                          color = MaterialTheme.colorScheme.primary,
+                          modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                      }
+                    }
+                  }
+                }
+              }
+            }
+
+            // Modern in-page expandable action menu
+            AnimatedVisibility(
+              visible = moreActionsExpanded && overflowActions.isNotEmpty(),
+              enter = fadeIn() + expandVertically(),
+              exit = fadeOut() + shrinkVertically(),
+            ) {
+              Surface(
+                modifier = Modifier.fillMaxWidth().testTag("officer_actions_more_menu"),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
+              ) {
+                Column(
+                  modifier = Modifier.padding(10.dp),
+                  verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  overflowActions.chunked(2).forEach { rowItems ->
+                    Row(
+                      modifier = Modifier.fillMaxWidth(),
+                      horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                      rowItems.forEach { action ->
+                        val (toneBg, toneFg) = adaptiveToneColors(action.tone)
+                        Surface(
+                          modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 52.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(enabled = !busy) {
+                              moreActionsExpanded = false
+                              action.onClick()
+                            }
+                            .testTag(action.testTag),
+                          shape = RoundedCornerShape(12.dp),
+                          color = MaterialTheme.colorScheme.surface,
+                          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
+                        ) {
+                          Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                          ) {
+                            Box(
+                              modifier = Modifier
+                                .size(30.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(toneBg),
+                              contentAlignment = Alignment.Center,
+                            ) {
+                              Icon(
+                                imageVector = action.icon,
+                                contentDescription = null,
+                                tint = toneFg,
+                                modifier = Modifier.size(16.dp),
+                              )
+                            }
+                            Text(
+                              text = action.label,
+                              style = MaterialTheme.typography.labelMedium,
+                              fontWeight = FontWeight.SemiBold,
+                              color = MaterialTheme.colorScheme.onSurface,
+                              maxLines = 2,
+                              overflow = TextOverflow.Ellipsis,
+                              modifier = Modifier.weight(1f),
+                            )
+                          }
+                        }
+                      }
+                      if (rowItems.size == 1) {
+                        Spacer(Modifier.weight(1f))
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -1543,3 +1814,14 @@ private fun OfficerUploadDocumentDialog(
     dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
   )
 }
+
+private data class OfficerQuickAction(
+  val id: String,
+  val label: String,
+  val shortLabel: String,
+  val icon: ImageVector,
+  val tone: String,
+  val testTag: String,
+  val onClick: () -> Unit,
+)
+

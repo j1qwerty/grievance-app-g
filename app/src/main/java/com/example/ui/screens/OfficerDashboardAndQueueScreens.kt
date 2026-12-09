@@ -50,6 +50,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -102,9 +103,12 @@ fun OfficerDashboardScreen(
   onOpenHelpdesk: () -> Unit,
   onOpenCase: (String) -> Unit,
   onRefresh: () -> Unit,
+  initialTab: Int = 0,
+  tabNavTick: Int = 0,
 ) {
   val canHelpdesk = session.hasPermission("CASE_CREATE_HELPDESK")
-  var selectedTab by remember { mutableIntStateOf(0) }
+  var selectedTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 3)) }
+  LaunchedEffect(initialTab, tabNavTick) { selectedTab = initialTab.coerceIn(0, 3) }
   var recentSearch by remember { mutableStateOf("") }
   var recentStatus by remember { mutableStateOf("") }
   var recentSort by remember { mutableStateOf("newest") }

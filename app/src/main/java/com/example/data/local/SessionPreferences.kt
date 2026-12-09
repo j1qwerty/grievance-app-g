@@ -22,7 +22,8 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 class SessionPreferences(private val context: Context) {
 
   companion object {
-    const val DEFAULT_API_BASE_URL = "http://147.93.155.185:8081/api/v1"
+    const val DEFAULT_API_BASE_URL = "http://147.93.155.185:8093/api/v1"
+    private const val LEGACY_API_BASE_URL = "http://147.93.155.185:8081/api/v1"
 
     private val KEY_BASE_URL = stringPreferencesKey("api_base_url")
     private val KEY_ACCESS_TOKEN = stringPreferencesKey("access_token")
@@ -42,7 +43,9 @@ class SessionPreferences(private val context: Context) {
   }
 
   val baseUrlFlow: Flow<String> = context.dataStore.data.map { prefs ->
-    normalizeApiUrl(prefs[KEY_BASE_URL] ?: DEFAULT_API_BASE_URL)
+    val saved = prefs[KEY_BASE_URL]
+    val effective = if (saved.isNullOrBlank() || saved == LEGACY_API_BASE_URL) DEFAULT_API_BASE_URL else saved
+    normalizeApiUrl(effective)
   }
 
   val lastSyncFlow: Flow<Long> = context.dataStore.data.map { it[KEY_LAST_SYNC_MS] ?: 0L }

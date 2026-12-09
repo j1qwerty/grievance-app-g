@@ -50,6 +50,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -428,8 +429,11 @@ fun HearingsAndCasesWorkspaceScreen(
   onOpenLegalCase: (String) -> Unit,
   onCreateLegalCase: (title: String, type: String, jurId: String, desc: String, court: String, pet: String, resp: String, mobile: String) -> Unit,
   onShareWhatsApp: (caseId: String, hearingId: String, mobile: String?) -> Unit,
+  initialTab: Int = 0,
+  tabNavTick: Int = 0,
 ) {
-  var tab by remember { mutableIntStateOf(0) }
+  var tab by remember { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
+  LaunchedEffect(initialTab, tabNavTick) { tab = initialTab.coerceIn(0, 1) }
   var showCreateDialog by remember { mutableStateOf(false) }
 
   // Cause list filters
@@ -1117,8 +1121,11 @@ fun NoticesWorkspaceScreen(
   busy: Boolean,
   onOpenNotice: (String) -> Unit,
   onCreateNotice: (type: String, jurId: String, subject: String, body: String, recipientName: String, mobile: String, email: String) -> Unit,
+  initialTab: Int = 0,
+  tabNavTick: Int = 0,
 ) {
-  var activeTab by remember { mutableIntStateOf(0) }
+  var activeTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 5)) }
+  LaunchedEffect(initialTab, tabNavTick) { activeTab = initialTab.coerceIn(0, 5) }
   var searchQuery by remember { mutableStateOf("") }
   var typeFilter by remember { mutableStateOf<String?>(null) }
   var sortBy by remember { mutableStateOf("newest") }
