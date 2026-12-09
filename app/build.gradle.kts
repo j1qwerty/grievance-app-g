@@ -122,13 +122,13 @@ dependencies {
 val copyDebugApkToRoot = tasks.register<Copy>("copyDebugApkToRoot") {
   from(layout.buildDirectory.file("outputs/apk/debug/app-debug.apk"))
   into(rootProject.layout.projectDirectory.dir("apk"))
-  rename { "audit-neon.apk" }
+  rename { "grievance-neon.apk" }
 }
 
 val copyReleaseApkToRoot = tasks.register<Copy>("copyReleaseApkToRoot") {
   from(layout.buildDirectory.file("outputs/apk/release/app-release.apk"))
   into(rootProject.layout.projectDirectory.dir("apk"))
-  rename { "audit-neon.apk" }
+  rename { "grievance-neon.apk" }
 }
 
 tasks.matching { it.name == "assembleDebug" }.configureEach {
